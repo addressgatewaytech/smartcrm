@@ -2213,7 +2213,7 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
   const isSalesTeamRole = isSalesRole(role);
   const salesOwners = role === "sales_exec"
     ? state.employees.filter(e => e.id === userId)
-    : state.employees.filter(e => e.roles.includes("sales_exec") || e.roles.includes("sales_manager"));
+    : state.employees.filter(e => e.active && (e.roles.includes("sales_exec") || e.roles.includes("sales_manager")));
   const salesPersonRows = !isSalesTeamRole ? [] : salesOwners.map(owner => {
     const leads = state.leads.filter(l => l.owner===owner.id && inRange(l.createdAt, range));
     const allOwnedDealIds = new Set(state.deals.filter(d => d.owner===owner.id).map(d => d.id));
