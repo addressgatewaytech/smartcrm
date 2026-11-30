@@ -616,6 +616,14 @@ const quoteBusinessVolume = (q, serviceCosts) =>
 // chased for collection. Falls back to the full payment amount for any payment recorded before
 // that split existed (pfAmount null), preserving its original behavior exactly.
 const paidTowardProfessionalFee = (inv) => (inv.payments || []).reduce((a, p) => a + (p.pfAmount != null ? Number(p.pfAmount) : Number(p.amount)), 0);
+// Same Professional-Fee-only rule, but for a single payment rather than an invoice's whole
+// history — used wherever a "payment collected" total gets added up across many invoices (the
+// Dashboard's "Payment collected" KPI and its 6-month chart). Unlike paidTowardProfessionalFee
+// above, a Government-Fee-only invoice (professionalFeeAmount 0) can't fall back to the full
+// amount when pfAmount is null — that fallback exists for mixed invoices predating the PF/GF
+// split, and would otherwise count a pure Government Fee payment (pure pass-through, never real
+// revenue) as if it were Professional Fee income.
+const pfPortionOfPayment = (inv, p) => p.pfAmount != null ? Number(p.pfAmount) : (Number(inv.professionalFeeAmount || 0) > 0.005 ? Number(p.amount) : 0);
 // True once an invoice's two fee types are both actually present — only then does a payment need
 // to be split between them (see RecordInvoicePaymentModal / EditInvoicePaymentModal).
 const isMixedFeeInvoice = (inv) => Math.max(0, Number(inv.amount) - Number(inv.professionalFeeAmount)) > 0.005 && Number(inv.professionalFeeAmount) > 0.005;
@@ -2073,7 +2081,9 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
   const businessVolume = periodQuotes.reduce((a,q) => a + quoteBusinessVolume(q, state.serviceCosts), 0);
   const periodInvoices = state.invoices.filter(inv => inv.feeType !== "Government Fee" && inRange(inv.createdAt, range));
   const periodInvoiced = periodInvoices.reduce((a,inv)=>a+inv.amount,0);
-  const periodCollected = state.invoices.reduce((a,inv) => a + inv.payments.filter(p=>inRange(p.date, range)).reduce((x,p)=>x+p.amount,0), 0);
+  // Professional Fee only — Government Fee collected is a pass-through, never Address Gateway's
+  // own revenue, so it's excluded here the same way "Pending collection" above excludes it.
+  const periodCollected = state.invoices.reduce((a,inv) => a + inv.payments.filter(p=>inRange(p.date, range)).reduce((x,p)=>x+pfPortionOfPayment(inv,p),0), 0);
   const periodLeads = state.leads.filter(l => inRange(l.createdAt, range)).length;
   const periodJobsCompleted = state.jobCards.filter(j => j.status==="Completed" && j.statusLog?.some(s=>s.status==="Completed" && inRange(s.at, range))).length;
 
@@ -2088,7 +2098,7 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
     .reduce((a,q) => a + quoteBusinessVolume(q, state.serviceCosts), 0);
   const prevPeriodJobsCompleted = state.jobCards.filter(j => j.status==="Completed" && j.statusLog?.some(s=>s.status==="Completed" && inRange(s.at, prevRange))).length;
   const prevPeriodInvoiced = state.invoices.filter(inv => inv.feeType !== "Government Fee" && inRange(inv.createdAt, prevRange)).reduce((a,inv)=>a+inv.amount,0);
-  const prevPeriodCollected = state.invoices.reduce((a,inv) => a + inv.payments.filter(p=>inRange(p.date, prevRange)).reduce((x,p)=>x+p.amount,0), 0);
+  const prevPeriodCollected = state.invoices.reduce((a,inv) => a + inv.payments.filter(p=>inRange(p.date, prevRange)).reduce((x,p)=>x+pfPortionOfPayment(inv,p),0), 0);
 
   // Leads handed to this user by the Lead Manager vs. ones they brought in themselves. assignedAt
   // is only ever stamped on a central-distribution hand-off (see leads.routes.js), so it's exactly
@@ -2225,7 +2235,7 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
     const soIds = new Set(salesOrders.map(so=>so.id));
     const invoices = state.invoices.filter(inv => soIds.has(inv.salesOrderId) && inRange(inv.createdAt, range));
     const businessVol = quotes.filter(q => q.status==="Approved" && q.feeType!=="Government Fee").reduce((a,q)=>a+quoteBusinessVolume(q, state.serviceCosts),0);
-    const collected = invoices.reduce((a,inv)=>a+inv.payments.reduce((x,p)=>x+p.amount,0),0);
+    const collected = invoices.reduce((a,inv)=>a+inv.payments.reduce((x,p)=>x+pfPortionOfPayment(inv,p),0),0);
     const pendingCollection = invoices.reduce((a,inv)=>a+Math.max(0, inv.professionalFeeAmount - paidTowardProfessionalFee(inv)),0);
     const pendingLeads = leads.filter(l => !["Qualified","Unqualified","Converted"].includes(l.status)).length;
     const pendingQuotes = quotes.filter(q => !["Approved","Rejected","Expired"].includes(q.status)).length;
@@ -2326,7 +2336,7 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
       .reduce((a,q)=>a+quoteBusinessVolume(q, state.serviceCosts), 0)
   );
   const collectedByMonth = monthKeys.map(key =>
-    state.invoices.reduce((a,inv) => a + inv.payments.filter(p=>(p.date||"").slice(0,7)===key).reduce((x,p)=>x+p.amount,0), 0)
+    state.invoices.reduce((a,inv) => a + inv.payments.filter(p=>(p.date||"").slice(0,7)===key).reduce((x,p)=>x+pfPortionOfPayment(inv,p),0), 0)
   );
 
   // Every card's footer names what it's actually counting — the current period for anything
