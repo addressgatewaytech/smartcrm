@@ -28,13 +28,14 @@ router.post("/", async (req, res) => {
   // resolves/creates its own Customer link the same way a lead does.
   let customerId = null;
   let customerName = b.customer;
+  let duplicateOf = null;
   const owner = b.owner || req.user.id;
   if (b.leadId) {
     const [lead] = await query("SELECT customer_id FROM leads WHERE id = ?", [b.leadId]);
     customerId = lead?.customer_id || null;
   }
   if (!customerId) {
-    ({ customerId, resolvedName: customerName } = await findOrCreateCustomer(query, { name: b.customer, ownerId: owner }));
+    ({ customerId, duplicateOf, resolvedName: customerName } = await findOrCreateCustomer(query, { name: b.customer, ownerId: owner }));
   } else {
     // Inherited straight from the lead — use that Customer's actual current name, not whatever
     // text happened to be in the deal form, so the two can never end up mismatched.
@@ -48,7 +49,7 @@ router.post("/", async (req, res) => {
     `INSERT INTO deals (id, lead_id, customer, service, value, owner, stage, expected_close, customer_id) VALUES (?,?,?,?,0,?,?,?,?)`,
     [id, b.leadId || null, customerName, b.service || null, owner, b.stage || "Open", b.expectedClose || null, customerId]
   );
-  res.status(201).json({ id });
+  res.status(201).json({ id, customerId, duplicateOf });
 });
 
 // Anyone who doesn't see every deal on GET may only modify their own, even if they somehow know

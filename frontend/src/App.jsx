@@ -3071,7 +3071,7 @@ function LeadFormModal({ state, dispatch, userId, editLead, onClose }) {
       } else {
         const result = await dispatch({type:"ADD_LEAD", payload:{...form, owner: userId}});
         if (result?.duplicateOf) {
-          alert(`Note: no new customer was created — "${form.company}"'s phone/email already matches an existing customer, "${result.duplicateOf}". The lead was linked to that customer instead.`);
+          alert(`Note: no new customer was created — "${form.company}" matched an existing customer, "${result.duplicateOf}", and the lead was linked to that customer instead. If this is actually a different customer, edit the lead and add something extra to the name (e.g. a surname or company suffix), then save again.`);
         }
       }
       onClose();
@@ -3708,6 +3708,9 @@ function NewDealModal({ state, dispatch, userId, initialCustomer=null, onClose, 
     setSaveError("");
     try {
       const r = await dispatch({ type:"ADD_DEAL", payload: { ...form, owner: userId, stage: "Open" } });
+      if (r?.duplicateOf) {
+        alert(`Note: no new customer was created — "${form.customer}" matched an existing customer, "${r.duplicateOf}", and the deal was linked to that customer instead. If this is actually a different customer, edit the deal and add something extra to the name (e.g. a surname or company suffix), then save again.`);
+      }
       onCreated?.({ id: r?.id, customer: form.customer, service: form.service, owner: userId });
       onClose();
     } catch (err) {

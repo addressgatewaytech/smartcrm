@@ -81,9 +81,11 @@ async function seedDefaultKycDocs(query, customerId) {
  * belongs to — reusing another Customer already on file (matched by name, or by phone/email
  * under a different name, via findDuplicateCustomer) rather than creating a duplicate profile;
  * only creates a new Customer when nothing matches. Returns { customerId, duplicateOf,
- * resolvedName } — duplicateOf is set (existing customer name) only when the match came from
- * phone/email, not name, so the caller can surface "this looks like an existing customer"
- * instead of silently merging into it. resolvedName is what the caller should actually store in
+ * resolvedName } — duplicateOf names the existing customer whenever one was reused instead of a
+ * new profile (whichever field matched, name included), so the caller can always surface "this
+ * looks like an existing customer" rather than silently merging into it — a rep who actually
+ * meant a different customer that happens to share a name can then add something extra (a
+ * surname, a company suffix) and save again to get their own profile. resolvedName is what the caller should actually store in
  * its own denormalized name/company column: the matched customer's real name on a phone/email
  * match (so a lead typed "Arjun" that phone-matches an existing "Enova Facilities Management"
  * customer is saved as "Enova Facilities Management", not left mismatched against the customer
@@ -92,7 +94,7 @@ async function seedDefaultKycDocs(query, customerId) {
  */
 async function findOrCreateCustomer(query, { name, phone, email, contact, ownerId }) {
   const dup = await findDuplicateCustomer(query, { name, phone, email });
-  if (dup) return { customerId: dup.match.id, duplicateOf: dup.field === "name" ? null : dup.match.name, resolvedName: dup.match.name };
+  if (dup) return { customerId: dup.match.id, duplicateOf: dup.match.name, resolvedName: dup.match.name };
 
   // Branded sequential ID (AGBSCU10100, ...), same format as every other entity — its own short
   // transaction since callers pass the plain `query` function, not a shared connection.
