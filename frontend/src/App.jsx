@@ -7719,8 +7719,14 @@ function RecordInvoicePaymentModal({ invoice, dispatch, onClose, onRecorded, isR
         <div className="field">
           <label>Split between Professional Fee and Government Fee</label>
           <div className="row2" style={{marginBottom:0}}>
-            <input type="number" placeholder="Professional Fee" value={pfAmount} onChange={e=>setPfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
-            <input type="number" placeholder="Government Fee" value={gfAmount} onChange={e=>setGfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+            <div>
+              <label style={{fontSize:11, color:"var(--ink-soft)", fontWeight:400}}>Professional Fee</label>
+              <input type="number" value={pfAmount} onChange={e=>setPfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+            </div>
+            <div>
+              <label style={{fontSize:11, color:"var(--ink-soft)", fontWeight:400}}>Government Fee</label>
+              <input type="number" value={gfAmount} onChange={e=>setGfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+            </div>
           </div>
           {!splitOk && <div className="side-note" style={{ borderColor:"var(--danger)", color:"var(--danger)", marginTop:8 }}>Professional Fee + Government Fee must add up to the {isRefund ? "refund" : "payment"} amount.</div>}
         </div>
@@ -7849,8 +7855,14 @@ function EditInvoicePaymentModal({ invoice: inv, payment: p, dispatch, onClose }
         <div className="field">
           <label>Split between Professional Fee and Government Fee</label>
           <div className="row2" style={{marginBottom:0}}>
-            <input type="number" placeholder="Professional Fee" value={pfAmount} onChange={e=>setPfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
-            <input type="number" placeholder="Government Fee" value={gfAmount} onChange={e=>setGfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+            <div>
+              <label style={{fontSize:11, color:"var(--ink-soft)", fontWeight:400}}>Professional Fee</label>
+              <input type="number" value={pfAmount} onChange={e=>setPfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+            </div>
+            <div>
+              <label style={{fontSize:11, color:"var(--ink-soft)", fontWeight:400}}>Government Fee</label>
+              <input type="number" value={gfAmount} onChange={e=>setGfAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+            </div>
           </div>
           {!splitOk && <div className="side-note" style={{ borderColor:"var(--danger)", color:"var(--danger)", marginTop:8 }}>Professional Fee + Government Fee must add up to the payment amount.</div>}
         </div>
