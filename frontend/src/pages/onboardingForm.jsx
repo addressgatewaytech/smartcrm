@@ -380,7 +380,7 @@ export function PublicOnboardingPage({ token }) {
             recognizable letterhead as every PDF Address Gateway sends them. */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: ".01em" }}>DATA COLLECTION FORM</h1>
+            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: ".01em" }}>Customer Onboarding</h1>
             <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 4 }}>{form.formType || "Company Formation"}</div>
           </div>
           <div style={{ textAlign: "right", flexShrink: 0 }}>
