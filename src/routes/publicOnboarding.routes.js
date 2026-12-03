@@ -6,6 +6,7 @@
 // auth), so every field is capped/typed before it's persisted.
 const express = require("express");
 const { query } = require("../config/db");
+const { generateOnboardingFormPdf } = require("../utils/onboardingFormPdf");
 
 const router = express.Router();
 
@@ -51,6 +52,18 @@ router.get("/:token", async (req, res) => {
     legalStatus: row.legal_status || "WLL", partners: row.partners || [], visas: row.visas || [],
     status: row.status, submittedAt: row.submitted_at,
   });
+});
+
+// Same PDF the staff side generates (see customers.routes.js's .../onboarding/:formId/pdf) — lets
+// a client download exactly what they submitted right from the thank-you screen, no login needed.
+// Scoped by the same per-form token as GET/POST above, so it can never reach another customer's form.
+router.get("/:token/pdf", async (req, res) => {
+  const [row] = await query(
+    `SELECT f.*, c.name AS customer_name FROM onboarding_forms f JOIN customers c ON c.id = f.customer_id WHERE f.token = ?`,
+    [req.params.token]
+  );
+  if (!row) return res.status(404).json({ error: "This form link is invalid." });
+  generateOnboardingFormPdf(row, row.customer_name || "", res);
 });
 
 router.post("/:token", async (req, res) => {

@@ -316,6 +316,7 @@ export function PublicOnboardingPage({ token }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -350,6 +351,19 @@ export function PublicOnboardingPage({ token }) {
     }
   };
 
+  const downloadPdf = async () => {
+    setDownloading(true); setError("");
+    try {
+      const res = await fetch(`/api/public/onboarding/${token}/pdf`);
+      if (!res.ok) throw new Error("download failed");
+      downloadBlob(`Onboarding-${token}.pdf`, await res.blob());
+    } catch {
+      setError("Couldn't generate the PDF — please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const pageStyle = { minHeight: "100vh", background: "var(--page)", padding: "32px 16px", display: "flex", justifyContent: "center" };
   const cardStyle = { width: "100%", maxWidth: 760, background: "var(--surface)", borderRadius: 14, padding: "32px 36px 28px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
 
@@ -380,8 +394,9 @@ export function PublicOnboardingPage({ token }) {
         <p className="modal-sub" style={{ marginTop: 0, marginBottom: 20, fontSize: 14 }}><strong style={{ color: "var(--ink)" }}>Customer:</strong> {customerName}</p>
 
         {submitted ? (
-          <div className="side-note" style={{ borderColor: "var(--success)", marginBottom: 20 }}>
-            Thank you — your information has been submitted. You can still make changes and resubmit below if needed.
+          <div className="side-note" style={{ borderColor: "var(--success)", marginBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <span>Thank you — your information has been submitted. You can still make changes and resubmit below if needed.</span>
+            <button className="btn btn-sm" disabled={downloading} onClick={downloadPdf}><Download size={13} /> {downloading ? "Generating…" : "Download PDF"}</button>
           </div>
         ) : null}
 
