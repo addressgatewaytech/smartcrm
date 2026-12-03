@@ -63,17 +63,11 @@ export function OnboardingFormFields({ form, setForm, readOnly }) {
     <div>
       <div style={{ marginBottom: 18 }}>
         <strong style={{ fontSize: 13 }}>Preferred company names</strong>
-        <p className="modal-sub" style={{ marginTop: 4, marginBottom: 8 }}>List in order of preference — English and Arabic.</p>
+        <p className="modal-sub" style={{ marginTop: 4, marginBottom: 8 }}>List in order of preference.</p>
         {form.companyNamesEn.map((_, i) => (
-          <div className="row2" key={i} style={{ marginBottom: 4 }}>
-            <div className="field">
-              <label>{LETTERS[i]}. English</label>
-              <input disabled={readOnly} value={form.companyNamesEn[i]} onChange={(e) => setForm((f) => ({ ...f, companyNamesEn: f.companyNamesEn.map((v, idx) => (idx === i ? e.target.value : v)) }))} />
-            </div>
-            <div className="field">
-              <label>{LETTERS[i]}. Arabic</label>
-              <input disabled={readOnly} dir="rtl" value={form.companyNamesAr[i]} onChange={(e) => setForm((f) => ({ ...f, companyNamesAr: f.companyNamesAr.map((v, idx) => (idx === i ? e.target.value : v)) }))} />
-            </div>
+          <div className="field" key={i}>
+            <label>{LETTERS[i]}. Company name</label>
+            <input disabled={readOnly} value={form.companyNamesEn[i]} onChange={(e) => setForm((f) => ({ ...f, companyNamesEn: f.companyNamesEn.map((v, idx) => (idx === i ? e.target.value : v)) }))} />
           </div>
         ))}
       </div>
@@ -81,10 +75,9 @@ export function OnboardingFormFields({ form, setForm, readOnly }) {
       <div style={{ marginBottom: 18 }}>
         <strong style={{ fontSize: 13 }}>Activities</strong>
         {form.activities.map((a, i) => (
-          <div className="row3" key={i} style={{ marginBottom: 4 }}>
-            <div className="field"><label>{LETTERS[i]}. Activity (English)</label><input disabled={readOnly} value={a.en} onChange={(e) => setRow("activities", i, { en: e.target.value })} /></div>
+          <div className="row2" key={i} style={{ marginBottom: 4 }}>
+            <div className="field"><label>{LETTERS[i]}. Activity</label><input disabled={readOnly} value={a.en} onChange={(e) => setRow("activities", i, { en: e.target.value })} /></div>
             <div className="field"><label>Number</label><input disabled={readOnly} value={a.number} onChange={(e) => setRow("activities", i, { number: e.target.value })} /></div>
-            <div className="field"><label>Activity (Arabic)</label><input disabled={readOnly} dir="rtl" value={a.ar} onChange={(e) => setRow("activities", i, { ar: e.target.value })} /></div>
           </div>
         ))}
       </div>
