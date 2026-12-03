@@ -6,6 +6,11 @@ import { useEffect, useState } from "react";
 import { Link2, Copy, Check, Save, Plus, Download, ChevronDown, ChevronUp, FileText } from "lucide-react";
 import { ApiError } from "../api";
 import { Stamp, Empty } from "../ui.jsx";
+// Pulled in just for the public page below — safe despite App.jsx importing this file in turn
+// (a circular import), since CSS is only ever read inside a component body, by which point every
+// module has finished loading. Without it, the public page rendered with none of the app's design
+// system at all: plain unstyled inputs/labels/tables, not even the brand font sizing or spacing.
+import { CSS } from "../App.jsx";
 
 function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
@@ -352,17 +357,34 @@ export function PublicOnboardingPage({ token }) {
     }
   };
 
-  const pageStyle = { minHeight: "100vh", background: "var(--page, #F5F6F8)", padding: "32px 16px", display: "flex", justifyContent: "center" };
-  const cardStyle = { width: "100%", maxWidth: 760, background: "var(--surface, #fff)", borderRadius: 14, padding: "28px 28px 24px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
+  const pageStyle = { minHeight: "100vh", background: "var(--page)", padding: "32px 16px", display: "flex", justifyContent: "center" };
+  const cardStyle = { width: "100%", maxWidth: 760, background: "var(--surface)", borderRadius: 14, padding: "32px 36px 28px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
 
-  if (loading) return <div style={pageStyle}><div style={cardStyle}>Loading form…</div></div>;
-  if (notFound) return <div style={pageStyle}><div style={cardStyle}>This form link is invalid or has expired. Please contact Address Gateway for a new one.</div></div>;
+  if (loading) return <div className="agw" style={pageStyle}><style>{CSS}</style><div style={cardStyle}>Loading form…</div></div>;
+  if (notFound) return <div className="agw" style={pageStyle}><style>{CSS}</style><div style={cardStyle}>This form link is invalid or has expired. Please contact Address Gateway for a new one.</div></div>;
 
   return (
-    <div style={pageStyle}>
+    <div className="agw" style={pageStyle}>
+      <style>{CSS}</style>
       <div style={cardStyle}>
-        <h2 style={{ margin: "0 0 4px" }}>{form.formType || "Company Formation"} — Data Collection Form</h2>
-        <p className="modal-sub" style={{ marginTop: 0, marginBottom: 20 }}>{customerName}</p>
+        {/* Header mirrors the quotation PDF's own layout (see drawBrandHeader in
+            src/utils/quotationPdf.js) — big bold document title on the left, real brand logo and
+            contact block right-aligned — so a client filling this in sees the same formal,
+            recognizable letterhead as every PDF Address Gateway sends them. */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: ".01em" }}>DATA COLLECTION FORM</h1>
+            <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 4 }}>{form.formType || "Company Formation"}</div>
+          </div>
+          <div style={{ textAlign: "right", flexShrink: 0 }}>
+            <img src="/logo-address-gateway.png" alt="Address Gateway" style={{ height: 34, marginBottom: 6 }} />
+            <div style={{ fontSize: 10, color: "var(--ink-soft)", lineHeight: 1.5 }}>
+              Address Gateway Building<br />D Ring Road, Doha, Qatar<br />Call: 44434912, Email: startup@addressgateway.com<br />www.addressgateway.com
+            </div>
+          </div>
+        </div>
+        <div style={{ borderTop: "1px solid var(--hair)", margin: "18px 0 16px" }} />
+        <p className="modal-sub" style={{ marginTop: 0, marginBottom: 20, fontSize: 14 }}><strong style={{ color: "var(--ink)" }}>Customer:</strong> {customerName}</p>
 
         {submitted ? (
           <div className="side-note" style={{ borderColor: "var(--success)", marginBottom: 20 }}>

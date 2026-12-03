@@ -25,7 +25,10 @@ import { EmailCampaignsTab, BulkEmailTemplateCard } from "./pages/emailCampaigns
 /* DESIGN TOKENS                                                          */
 /* ---------------------------------------------------------------------- */
 
-const CSS = `
+// Exported so the public (unauthenticated) Onboarding Form page — which renders standalone,
+// outside this whole component tree, see the publicOnboardingToken check below — can pull in the
+// exact same design system instead of looking like raw unstyled HTML.
+export const CSS = `
   .agw { --ink:#151A1F; --ink-soft:#4B535B; --hair:#E1E6E8;
     --page:#F5F6F6; --surface:#FFFFFF;
     --sidebar:#0E3350; --sidebar-line:#1C4C6E; --sidebar-text:#B9D2E0; --sidebar-text-dim:#6E90A5;
