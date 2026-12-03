@@ -392,7 +392,7 @@ export function PublicOnboardingPage({ token }) {
         </div>
         <div style={{ borderTop: "1px solid var(--hair)", margin: "18px 0 16px" }} />
         <p className="modal-sub" style={{ marginTop: 0, marginBottom: 12, fontSize: 14 }}><strong style={{ color: "var(--ink)" }}>Customer:</strong> {customerName}</p>
-        <p className="modal-sub" style={{ marginTop: 0, marginBottom: 20 }}>If you have any doubt about a piece of information, just skip that field and fill in the rest with what's available — you can always come back and complete it later.</p>
+        <p className="modal-sub" style={{ marginTop: 0, marginBottom: 20 }}>If you have any doubt about a piece of information, just skip that field and fill in the rest with what's available — we will complete it.</p>
 
         {submitted ? (
           <div className="side-note" style={{ borderColor: "var(--success)", marginBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
