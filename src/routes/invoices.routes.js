@@ -4,6 +4,7 @@ const { requireAuth } = require("../middleware/auth");
 const { requireRole, isAdminLike } = require("../middleware/roles");
 const { nextId } = require("../utils/helpers");
 const { generateInvoicePdf } = require("../utils/invoicePdf");
+const { createIncentiveLineForPayment, recalcIncentiveLineForPayment, flagRefundForInvoice } = require("../utils/incentiveEngine");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -155,10 +156,21 @@ router.post("/:id/payments", requireRole(["accounts", "admin_like"]), async (req
   // paidAt lets Accounts record when a payment was actually received (e.g. logging it a day or
   // two late, or reconciling an older bank statement) instead of always stamping "now" — falls
   // back to the current moment when not given, same as before this existed.
+  const paymentId = nextId("PMT");
+  const effectivePaidAt = paidAt || new Date();
   await query(
     "INSERT INTO invoice_payments (id, invoice_id, amount, pf_amount, gf_amount, mode, recorded_by, paid_at, correction_note) VALUES (?,?,?,?,?,?,?,COALESCE(?, NOW()),?)",
-    [nextId("PMT"), req.params.id, signedAmount, split.pf, split.gf, mode, req.user.id, paidAt || null, isRefund ? reason.trim() : null]
+    [paymentId, req.params.id, signedAmount, split.pf, split.gf, mode, req.user.id, paidAt || null, isRefund ? reason.trim() : null]
   );
+
+  // Sales incentive bookkeeping: a refund flags any incentive already on this quotation for
+  // admin review instead of creating its own line; a real payment creates one (see
+  // incentiveEngine.js for exactly when it does/doesn't).
+  if (isRefund) {
+    await flagRefundForInvoice(req.params.id);
+  } else {
+    await createIncentiveLineForPayment({ paymentId, invoiceId: req.params.id, pfAmount: split.pf, paidAt: effectivePaidAt });
+  }
 
   // The "next payment due" reminder is set from here (Record Payment) alongside recording the
   // payment that led to it, or independently via PATCH /:id/next-payment — both just overwrite
@@ -186,6 +198,8 @@ router.patch("/:id/payments/:paymentId", requireRole(["accounts", "admin_like"])
     "UPDATE invoice_payments SET amount = ?, pf_amount = ?, gf_amount = ?, mode = ?, paid_at = COALESCE(?, paid_at), correction_note = ?, updated_by = ?, updated_at = NOW() WHERE id = ? AND invoice_id = ?",
     [amount, split.pf, split.gf, mode, paidAt || null, note.trim(), req.user.id, req.params.paymentId, req.params.id]
   );
+  const [updated] = await query("SELECT paid_at FROM invoice_payments WHERE id = ?", [req.params.paymentId]);
+  await recalcIncentiveLineForPayment({ paymentId: req.params.paymentId, invoiceId: req.params.id, pfAmount: split.pf, paidAt: updated?.paid_at || new Date() });
   const status = await recalcInvoiceStatus(req.params.id, { amount: invoice.amount, professionalFeeAmount: invoice.professional_fee_amount });
   res.json({ ok: true, status });
 });
@@ -200,6 +214,14 @@ router.patch("/:id/next-payment", requireRole(["accounts", "admin_like"]), async
 });
 
 router.delete("/:id/payments/:paymentId", async (req, res) => {
+  // incentive_lines has ON DELETE CASCADE on payment_id — fine for a still-'estimated' line, but
+  // deleting the payment behind an already verified/paid incentive would silently wipe out a
+  // record an admin already signed off on. Revoking it first (Incentives section) is the
+  // intended path for that.
+  const [incentiveLine] = await query("SELECT status FROM incentive_lines WHERE payment_id = ?", [req.params.paymentId]);
+  if (incentiveLine && (incentiveLine.status === "verified" || incentiveLine.status === "paid")) {
+    return res.status(409).json({ error: "This payment's incentive has already been verified or paid — revoke it in Incentives before deleting the payment." });
+  }
   await query("DELETE FROM invoice_payments WHERE id = ? AND invoice_id = ?", [req.params.paymentId, req.params.id]);
   const [invoice] = await query("SELECT amount, professional_fee_amount FROM invoices WHERE id = ?", [req.params.id]);
   const status = await recalcInvoiceStatus(req.params.id, { amount: invoice.amount, professionalFeeAmount: invoice.professional_fee_amount });
