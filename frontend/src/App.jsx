@@ -4594,6 +4594,8 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
         </div>
       )}
 
+      <QuotationIncentivePanel quotationId={q.id} />
+
       {/* Document actions: everything that works on the quotation as a whole, all in one place
           now that there's only the one (PDF) view of it — no more hunting a tab for the button
           you want. */}
@@ -9222,10 +9224,20 @@ const incentiveStatusTone = (status) => status === "verified" ? "info" : status 
 function IncentivesPage({ state, dispatch, role, userId, glassTheme }) {
   const isAdmin = ADMIN_LIKE.includes(role);
   const [tab, setTab] = useState(isAdmin ? "approvals" : "mine");
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const myLines = state.myIncentiveLines || [];
   const totals = { estimated: 0, verified: 0, paid: 0 };
   myLines.forEach(l => { if (totals[l.status] != null) totals[l.status] += Number(l.final_amount); });
+
+  const exportMine = () => exportCSV("my-incentives.csv", ["Customer","Quotation","Collected (PF)","Rate","Incentive","Status","Date"],
+    myLines.map(l => [l.customer, l.quotation_id, l.base_amount, (Number(l.rate)*100).toFixed(1)+"%", l.final_amount, INCENTIVE_STATUS_LABEL[l.status], fmtDate(l.created_at)]));
+  const downloadMinePdf = async () => {
+    setDownloadingPdf(true);
+    try { downloadBlob("my-incentive-report.pdf", await api.incentives.myReportPdf()); }
+    catch { alert("Couldn't download the report — please try again."); }
+    finally { setDownloadingPdf(false); }
+  };
 
   return (
     <div className={glassTheme ? "theme-glass-page" : undefined}>
@@ -9239,6 +9251,10 @@ function IncentivesPage({ state, dispatch, role, userId, glassTheme }) {
         <div>
           <div className="side-note" style={{ marginTop:0, marginBottom:16 }}>
             <AlertTriangle size={13} style={{verticalAlign:-2, marginRight:4}}/>Only Professional Fee revenue counts toward incentives — Government Fee amounts are pass-through and always excluded.
+          </div>
+          <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginBottom:10 }}>
+            <button className="btn btn-sm" disabled={myLines.length===0} onClick={exportMine}><Download size={13}/> Export CSV</button>
+            <button className="btn btn-sm" disabled={myLines.length===0 || downloadingPdf} onClick={downloadMinePdf}><FileText size={13}/> {downloadingPdf ? "Preparing…" : "Download PDF report"}</button>
           </div>
           <div className="agw-grid" style={{ gridTemplateColumns: "repeat(3,1fr)", marginBottom: 18 }}>
             <div className="agw-card" style={{ borderColor: "#F2C089" }}>
@@ -9307,10 +9323,16 @@ function IncentiveApprovals({ state, dispatch }) {
     }
   };
 
+  const exportRows = () => exportCSV(`incentives-${tab}.csv`, ["Salesperson","Customer","Quotation","Collected (PF)","Incentive","Status","Date"],
+    filtered.map(l => [l.salesperson_name, l.customer, l.quotation_id, l.base_amount, l.final_amount, INCENTIVE_STATUS_LABEL[l.status], fmtDate(l.created_at)]));
+
   return (
     <div>
-      <div className="tabbar">
-        {STATUS_TABS.map(t => <button key={t.key} className={`tab ${tab===t.key?"active":""}`} onClick={()=>setTab(t.key)}>{t.label} ({rowsFor(t.key).length})</button>)}
+      <div className="tabbar" style={{ justifyContent:"space-between", display:"flex", flexWrap:"wrap" }}>
+        <div style={{ display:"flex" }}>
+          {STATUS_TABS.map(t => <button key={t.key} className={`tab ${tab===t.key?"active":""}`} onClick={()=>setTab(t.key)}>{t.label} ({rowsFor(t.key).length})</button>)}
+        </div>
+        <button className="btn btn-sm" disabled={filtered.length===0} onClick={exportRows}><Download size={13}/> Export CSV</button>
       </div>
       <div className="agw-card" style={{ padding:0 }}>
         <table className="agw-table">
@@ -9444,8 +9466,16 @@ function IncentiveSettingsAdmin({ state, dispatch }) {
   const [configuring, setConfiguring] = useState(null);
   const [planModal, setPlanModal] = useState(null); // {} = new plan, a plan object = editing, null = closed
   const [removePlan, setRemovePlan] = useState(null);
+  const [downloadingFor, setDownloadingFor] = useState(null);
   const plans = state.incentivePlans || [];
   const planName = (id) => plans.find(p=>p.id===id)?.name || "—";
+
+  const downloadReport = async (u) => {
+    setDownloadingFor(u.id);
+    try { downloadBlob(`${u.name.replace(/\s+/g,"-")}-incentive-report.pdf`, await api.incentives.salespersonReportPdf(u.id)); }
+    catch { alert("Couldn't download the report — please try again."); }
+    finally { setDownloadingFor(null); }
+  };
 
   return (
     <div>
@@ -9459,7 +9489,10 @@ function IncentiveSettingsAdmin({ state, dispatch }) {
                 <td>{u.name}</td>
                 <td>{u.incentiveType ? (u.incentiveType === "flat" ? "Flat rate" : "Slab plan") : <span style={{ color:"var(--ink-soft)" }}>Not configured</span>}</td>
                 <td className="mono">{u.incentiveType === "flat" ? `${(Number(u.defaultRate) * 100).toFixed(1)}%` : u.incentiveType === "slab" ? planName(u.incentivePlanId) : "—"}</td>
-                <td><button className="btn btn-sm" onClick={()=>setConfiguring(u)}>Configure</button></td>
+                <td style={{ display:"flex", gap:6 }}>
+                  <button className="btn btn-sm" onClick={()=>setConfiguring(u)}>Configure</button>
+                  <button className="btn btn-sm btn-ghost" disabled={downloadingFor===u.id} onClick={()=>downloadReport(u)} title="Download incentive report (PDF)"><FileText size={13}/></button>
+                </td>
               </tr>
             ))}
             {(state.incentiveSettings || []).length === 0 && <tr><td colSpan={4} style={{ color:"var(--ink-soft)" }}>No users found.</td></tr>}
@@ -9623,6 +9656,45 @@ function IncentivePlanModal({ plan, dispatch, onClose }) {
         <button className="btn btn-primary" disabled={!name.trim() || busy} onClick={save}>{busy ? "Saving…" : "Save plan"}</button>
       </div>
     </Modal>
+  );
+}
+
+// Embedded in the Quotation detail modal — fetched on demand per quotation rather than through
+// the global store (there's no "all incentive lines for every quotation" list to filter client
+// side without either loading everyone's lines or re-fetching on every quotation open; this is
+// the one-off per-entity fetch pattern already used elsewhere in this file). Renders nothing at
+// all while there's no incentive line yet, so a quotation with no payment recorded against it
+// yet shows no incentive section — no noise for the common case.
+function QuotationIncentivePanel({ quotationId }) {
+  const [lines, setLines] = useState(null); // null = loading
+  useEffect(() => {
+    let active = true;
+    api.incentives.byQuotation(quotationId).then((rows) => { if (active) setLines(rows); }).catch(() => { if (active) setLines([]); });
+    return () => { active = false; };
+  }, [quotationId]);
+
+  if (!lines || lines.length === 0) return null;
+  return (
+    <div className="agw-card" style={{ padding:"10px 12px", marginBottom:10 }}>
+      <strong style={{ fontSize:12.5 }}><Coins size={13} style={{verticalAlign:-2, marginRight:4}}/>Sales incentive</strong>
+      <table className="agw-table" style={{ marginTop:6 }}>
+        <thead><tr><th>Salesperson</th><th>Collected (PF)</th><th>Rate</th><th>Incentive</th><th>Status</th></tr></thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.id}>
+              <td>{l.salesperson_name}</td>
+              <td className="mono">{money(l.base_amount)}</td>
+              <td className="mono">{(Number(l.rate) * 100).toFixed(1)}%</td>
+              <td className="mono">{money(l.final_amount)}</td>
+              <td>
+                <Stamp tone={incentiveStatusTone(l.status)}>{INCENTIVE_STATUS_LABEL[l.status]}</Stamp>
+                {l.refund_flagged_at && <AlertTriangle size={12} style={{ marginLeft:6, color:"var(--danger)", verticalAlign:-1 }} />}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

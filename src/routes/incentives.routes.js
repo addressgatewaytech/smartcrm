@@ -1,9 +1,10 @@
 const express = require("express");
 const { query } = require("../config/db");
 const { requireAuth } = require("../middleware/auth");
-const { requireRole } = require("../middleware/roles");
+const { requireRole, isAdminLike } = require("../middleware/roles");
 const { nextId } = require("../utils/helpers");
 const { calcFlatIncentive, calcSlabIncentive, validateSlabs } = require("../utils/incentiveCalc");
+const { generateIncentiveReportPdf } = require("../utils/incentiveReportPdf");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -19,6 +20,40 @@ router.get("/mine", async (req, res) => {
     [req.user.id]
   );
   res.json(lines);
+});
+
+// Quotation page's own incentive panel — admin/sales_manager see any quotation's lines; anyone
+// else only sees it when they're actually the credited salesperson on at least one of them (a
+// quotation shows no incentive info at all to someone with no stake in it).
+router.get("/by-quotation/:quotationId", async (req, res) => {
+  const lines = await query(
+    `SELECT il.*, u.name AS salesperson_name FROM incentive_lines il JOIN users u ON u.id = il.salesperson_id
+     WHERE il.quotation_id = ? ORDER BY il.created_at`,
+    [req.params.quotationId]
+  );
+  const allowed = isAdminLike(req.user.roles) || req.user.roles.includes("sales_manager") || lines.some((l) => l.salesperson_id === req.user.id);
+  res.json(allowed ? lines : []);
+});
+
+router.get("/mine/pdf", async (req, res) => {
+  const [me] = await query("SELECT name FROM users WHERE id = ?", [req.user.id]);
+  const lines = await query(
+    `SELECT il.*, q.customer AS customer FROM incentive_lines il JOIN quotations q ON q.id = il.quotation_id
+     WHERE il.salesperson_id = ? ORDER BY il.created_at`,
+    [req.user.id]
+  );
+  generateIncentiveReportPdf(me?.name || "", lines, res);
+});
+
+router.get("/salesperson/:userId/pdf", requireRole(["admin_like"]), async (req, res) => {
+  const [user] = await query("SELECT name FROM users WHERE id = ?", [req.params.userId]);
+  if (!user) return res.status(404).json({ error: "Not found" });
+  const lines = await query(
+    `SELECT il.*, q.customer AS customer FROM incentive_lines il JOIN quotations q ON q.id = il.quotation_id
+     WHERE il.salesperson_id = ? ORDER BY il.created_at`,
+    [req.params.userId]
+  );
+  generateIncentiveReportPdf(user.name, lines, res);
 });
 
 // ---------------------------------------------------------------------------

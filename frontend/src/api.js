@@ -373,6 +373,7 @@ export const api = {
   },
   incentives: {
     mine: () => get("/incentives/mine"),
+    byQuotation: (quotationId) => get(`/incentives/by-quotation/${quotationId}`),
     lines: () => get("/incentives/lines"),
     verifyLine: (id, payload) => patch(`/incentives/lines/${id}/verify`, payload),
     rejectLine: (id, reason) => patch(`/incentives/lines/${id}/reject`, { reason }),
@@ -386,6 +387,21 @@ export const api = {
     updatePlan: (id, payload) => patch(`/incentives/plans/${id}`, payload),
     removePlan: (id) => del(`/incentives/plans/${id}`),
     testCalc: (payload) => post("/incentives/test-calc", payload),
+    // Same fetch-blob pattern as quotations.downloadPdf, since a plain <a href> can't send Bearer auth.
+    myReportPdf: async () => {
+      const headers = {};
+      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+      const res = await fetch("/api/incentives/mine/pdf", { headers, cache: "no-store" });
+      if (!res.ok) throw new ApiError("Failed to generate PDF", res.status);
+      return res.blob();
+    },
+    salespersonReportPdf: async (userId) => {
+      const headers = {};
+      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+      const res = await fetch(`/api/incentives/salesperson/${userId}/pdf`, { headers, cache: "no-store" });
+      if (!res.ok) throw new ApiError("Failed to generate PDF", res.status);
+      return res.blob();
+    },
   },
   notifications: {
     list: () => get("/notifications"),
