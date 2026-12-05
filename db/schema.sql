@@ -1026,4 +1026,98 @@ CREATE TABLE IF NOT EXISTS activity_log (
   at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
+-- ---------------------------------------------------------------------------
+-- SALES INCENTIVES
+-- ---------------------------------------------------------------------------
+
+-- Named, reusable slab/tier plans for salespeople whose rate scales with how much they've
+-- collected in the month (see incentive_lines.slab_breakdown for how one payment gets split
+-- across these bands, progressively, the way income tax bands work). Editing a plan here only
+-- ever affects future calculations — user_plan_history below pins which plan (or flat rate) was
+-- actually in effect on any given date, so recalculating a past month never uses today's settings.
+CREATE TABLE IF NOT EXISTS incentive_plans (
+  id          VARCHAR(20) PRIMARY KEY,
+  name        VARCHAR(150) NOT NULL,
+  -- [{from, to, rate}, ...] amounts in QAR, rate as a fraction (0.35 = 35%); `to` null means
+  -- "and above" for the last slab. Validated (no gaps/overlaps) at the API layer, not here.
+  slabs       JSON NOT NULL,
+  created_by  VARCHAR(20),
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Each salesperson's current incentive setup. Kept separate from user_plan_history below (the
+-- point-in-time record actually used for calculation) so "what's configured right now, to show on
+-- the settings screen" never has to be reverse-engineered from history.
+CREATE TABLE IF NOT EXISTS salesperson_incentive_settings (
+  user_id           VARCHAR(20) PRIMARY KEY,
+  incentive_type    ENUM('flat','slab') NOT NULL DEFAULT 'flat',
+  default_rate      DECIMAL(6,4) NULL,  -- fraction, e.g. 0.3500 — used when incentive_type = 'flat'
+  incentive_plan_id VARCHAR(20) NULL,   -- used when incentive_type = 'slab'
+  updated_by        VARCHAR(20),
+  updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (incentive_plan_id) REFERENCES incentive_plans(id) ON DELETE SET NULL,
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Point-in-time history of each salesperson's incentive setup — a row is inserted every time
+-- salesperson_incentive_settings changes, stamped with when it took effect. Calculating any past
+-- month's incentive looks up whichever row was effective on that month's 1st, not today's
+-- settings, so changing someone's plan in December never rewrites what they earned in June.
+CREATE TABLE IF NOT EXISTS user_plan_history (
+  id                VARCHAR(20) PRIMARY KEY,
+  user_id           VARCHAR(20) NOT NULL,
+  incentive_type    ENUM('flat','slab') NOT NULL,
+  rate              DECIMAL(6,4) NULL,
+  incentive_plan_id VARCHAR(20) NULL,
+  effective_from    DATE NOT NULL,
+  created_by        VARCHAR(20),
+  created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (incentive_plan_id) REFERENCES incentive_plans(id) ON DELETE SET NULL,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_plan_history_user (user_id, effective_from)
+) ENGINE=InnoDB;
+
+-- One row per payment that counts toward a salesperson's incentive — an invoice's advance/balance
+-- payments each create their own line (see POST /invoices/:id/payments). base_amount is the
+-- payment's Professional Fee portion (pf_amount) — Government Fee is pass-through and never
+-- incentivized, the same rule the Dashboard's own "Payment collected" KPI already follows.
+-- slab_breakdown records exactly how a slab-type calculation was split across bands so the
+-- Incentive panel can show the "why", not just the final number. A refund landing on the same
+-- quotation later only sets refund_flagged_at here — it does NOT auto-change status (an admin
+-- reviews and revokes it manually; see "Refund handling" decision).
+CREATE TABLE IF NOT EXISTS incentive_lines (
+  id                 VARCHAR(20) PRIMARY KEY,
+  quotation_id       VARCHAR(20) NOT NULL,
+  payment_id         VARCHAR(30) NOT NULL,
+  salesperson_id     VARCHAR(20) NOT NULL,
+  base_amount        DECIMAL(12,2) NOT NULL,
+  bank_charges       DECIMAL(12,2) NOT NULL DEFAULT 0,
+  other_costs        DECIMAL(12,2) NOT NULL DEFAULT 0,
+  net_amount         DECIMAL(12,2) NOT NULL,
+  rate               DECIMAL(6,4) NOT NULL,   -- blended effective rate, for slab lines
+  calculated_amount  DECIMAL(12,2) NOT NULL,
+  final_amount       DECIMAL(12,2) NOT NULL,
+  override_note      VARCHAR(500) NULL,       -- required when final_amount differs from round(calculated_amount)
+  slab_breakdown     JSON NULL,               -- [{from, to, rate, portion, amount}, ...] — slab plans only
+  status             ENUM('estimated','verified','paid','rejected','revoked') NOT NULL DEFAULT 'estimated',
+  reject_reason      VARCHAR(500) NULL,
+  revoke_reason      VARCHAR(500) NULL,
+  recoverable_amount DECIMAL(12,2) NULL,      -- set when revoked after already being paid out
+  refund_flagged_at  TIMESTAMP NULL,          -- a refund was recorded on this quotation; awaiting admin review
+  verified_by        VARCHAR(20) NULL,
+  verified_at        TIMESTAMP NULL,
+  paid_at            TIMESTAMP NULL,
+  created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_incentive_payment (payment_id),
+  FOREIGN KEY (quotation_id) REFERENCES quotations(id) ON DELETE CASCADE,
+  FOREIGN KEY (payment_id) REFERENCES invoice_payments(id) ON DELETE CASCADE,
+  FOREIGN KEY (salesperson_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (verified_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_incentive_salesperson (salesperson_id, status),
+  INDEX idx_incentive_status (status)
+) ENGINE=InnoDB;
+
 SET FOREIGN_KEY_CHECKS = 1;

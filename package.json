@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
+    "test": "node --test",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build"
   },
