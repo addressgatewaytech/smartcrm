@@ -3,7 +3,7 @@ import { api } from "./api";
 import {
   mapUser, mapLead, mapDeal, mapQuotation, mapCustomer, mapSalesOrder, mapInvoice, mapJobCard,
   mapNotification, mapDataRecord, mapDataSettings, mapDataActivity, mapExportHistoryEntry, mapSubscriptionPlans,
-  mapSubscription, mapQuotationTemplates, mapIncentiveRule, mapLeaveRequest, mapPunchRequest, mapAttendance,
+  mapSubscription, mapQuotationTemplates, mapLeaveRequest, mapPunchRequest, mapAttendance,
   mapAppSettings, mapTask, mapTodo, mapTaskTemplate, mapSalesTaskDef, mapSalesTaskLog, mapItemCatalogEntry,
   mapCheque, mapCompanySoftwareSubscription, mapEmailTemplate, mapTenant,
 } from "./mappers";
@@ -12,7 +12,7 @@ const emptyState = () => ({
   services: [], itemCatalog: [], serviceCosts: {}, employees: [], leads: [], deals: [], quotations: [], customers: [],
   salesOrders: [], invoices: [], jobCards: [], tasks: [], todos: [], notifications: [], quotationTemplates: {},
   taskTemplates: [], salesTaskDefs: [], salesTaskLogs: [],
-  checklistTemplates: {}, incentiveRules: [], leaveRequests: [], punchRequests: [],
+  checklistTemplates: {}, myIncentiveLines: [], incentiveLines: [], incentiveSettings: [], incentivePlans: [], leaveRequests: [], punchRequests: [],
   subscriptionPlans: {}, subscriptions: [], cheques: [], companySoftwareSubscriptions: [], tenants: [],
   dataRecords: [], dataExportHistory: [], dataUserActivity: [],
   dataSettings: { dailyEmailTarget: 10, dailyWhatsappTarget: 10, dailyCallTarget: 10, emailIntervalMinutes: 5, whatsappIntervalMinutes: 10, recyclingEnabled: true, recyclingDays: 30, emailTemplate: { subject: "", body: "" }, whatsappTemplate: { body: "" } },
@@ -53,7 +53,10 @@ export function useApiStore(enabled) {
       notifications: async () => ({ notifications: (await api.notifications.list()).map(mapNotification) }),
       quotationTemplates: async () => ({ quotationTemplates: mapQuotationTemplates(await api.quotationTemplates.list()) }),
       checklistTemplates: async () => ({ checklistTemplates: await api.checklistTemplates.list() }),
-      incentiveRules: async () => ({ incentiveRules: (await api.incentives.rules()).map(mapIncentiveRule) }),
+      myIncentiveLines: async () => ({ myIncentiveLines: await api.incentives.mine() }),
+      incentiveLines: async () => ({ incentiveLines: await api.incentives.lines() }),
+      incentiveSettings: async () => ({ incentiveSettings: await api.incentives.settings() }),
+      incentivePlans: async () => ({ incentivePlans: await api.incentives.plans() }),
       leaveRequests: async () => ({ leaveRequests: (await api.hr.leaveRequests()).map(mapLeaveRequest) }),
       punchRequests: async () => ({ punchRequests: (await api.hr.punchRequests()).map(mapPunchRequest) }),
       subscriptionPlans: async () => ({ subscriptionPlans: mapSubscriptionPlans(await api.subscriptions.plans()) }),
@@ -316,10 +319,16 @@ export function useApiStore(enabled) {
       case "DELETE_USER": await api.users.remove(action.id); return refresh(["employees"]);
       case "SET_APPROVAL_TYPE_APPROVERS": await api.approvalWorkflow.setTypeApprovers(action.key, action.approverDesignations); return refresh(["approvalTypes"]);
 
-      // --- Incentives -----------------------------------------------------------------------
-      case "UPDATE_INCENTIVE_RULE": await api.incentives.updateRule(action.id, action.payload); return refresh(["incentiveRules"]);
-      case "ADD_INCENTIVE_RULE": await api.incentives.addRule(action.payload); return refresh(["incentiveRules"]);
-      case "DELETE_INCENTIVE_RULE": await api.incentives.removeRule(action.id); return refresh(["incentiveRules"]);
+      // --- Sales Incentives --------------------------------------------------------------------
+      case "UPDATE_INCENTIVE_SETTINGS": await api.incentives.updateSettings(action.userId, action.payload); return refresh(["incentiveSettings"]);
+      case "ADD_INCENTIVE_PLAN": await api.incentives.addPlan(action.payload); return refresh(["incentivePlans"]);
+      case "UPDATE_INCENTIVE_PLAN": await api.incentives.updatePlan(action.id, action.payload); return refresh(["incentivePlans"]);
+      case "DELETE_INCENTIVE_PLAN": await api.incentives.removePlan(action.id); return refresh(["incentivePlans"]);
+      case "VERIFY_INCENTIVE_LINE": await api.incentives.verifyLine(action.id, action.payload); return refresh(["incentiveLines"]);
+      case "REJECT_INCENTIVE_LINE": await api.incentives.rejectLine(action.id, action.reason); return refresh(["incentiveLines"]);
+      case "PAY_INCENTIVE_LINE": await api.incentives.payLine(action.id); return refresh(["incentiveLines"]);
+      case "REVOKE_INCENTIVE_LINE": await api.incentives.revokeLine(action.id, action.reason); return refresh(["incentiveLines"]);
+      case "CLEAR_INCENTIVE_REFUND_FLAG": await api.incentives.clearRefundFlag(action.id); return refresh(["incentiveLines"]);
 
       // --- Checklist templates --------------------------------------------------------------
       case "UPDATE_CHECKLIST_TEMPLATE": await api.checklistTemplates.update(action.service, action.steps); return refresh(["checklistTemplates"]);

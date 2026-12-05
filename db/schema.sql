@@ -772,17 +772,6 @@ CREATE TABLE IF NOT EXISTS customer_subscriptions (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------------
--- INCENTIVES
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS incentive_rules (
-  id     VARCHAR(20) PRIMARY KEY,
-  role   VARCHAR(50) NOT NULL,
-  period ENUM('Daily','Weekly','Monthly') NOT NULL,
-  metric VARCHAR(255) NOT NULL,
-  amount DECIMAL(12,2) NOT NULL
-) ENGINE=InnoDB;
-
--- ---------------------------------------------------------------------------
 -- NOTIFICATIONS
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS notifications (

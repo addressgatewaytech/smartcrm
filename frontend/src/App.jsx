@@ -1776,7 +1776,7 @@ export default function App() {
     tenants: ["Tenant Management", "Office rooms rented out to third parties — rent ledger, payments, statements"],
     jobs: ["Job Cards", "Operations board — assignment through completion"],
     tasks: ["Tasks", "Assign, track and approve employee tasks through to completion"],
-    incentives: ["Incentives", "Daily, weekly and monthly incentive tracking"],
+    incentives: ["Incentives", "Sales incentives earned on Professional Fee collections, verified and paid out per salesperson"],
     hr: ["HR", "Employee records and document expiry"],
     attendance: ["Attendance", "Sign in/out, monthly hours, late arrivals and early departures"],
     leadAssignment: ["Lead Assignment Manager", "Assign leads and monitor the first-follow-up SLA"],
@@ -9214,154 +9214,415 @@ function downloadBlob(filename, blob) {
   URL.revokeObjectURL(url);
 }
 
-function computeIncentive(emp, state) {
-  const dealsWon = state.deals.filter(d => {
-    if (d.stage !== "Won" || d.owner !== emp.id) return false;
-    const linkedQuote = state.quotations.find(q => q.dealId === d.id);
-    return !linkedQuote || linkedQuote.feeType !== "Government Fee";
-  }).length;
-  const jobsDone = state.jobCards.filter(j => j.status === "Completed" && j.assignees.includes(emp.id)).length;
-  const paymentsCollected = state.invoices.reduce((a,inv) => {
-    if (inv.feeType === "Government Fee") return a;
-    return a + inv.payments.filter(p=>p.by==="Accounts").length;
-  }, 0);
-  let total = 0;
-  (emp.roles || []).forEach(role => {
-    state.incentiveRules.filter(r => r.role === role).forEach(r => {
-      let count = 0;
-      if (role === "sales_exec") count = dealsWon;
-      if (role === "ops_member") count = jobsDone;
-      if (role === "accounts") count = paymentsCollected;
-      total += count * r.amount;
-    });
-  });
-  return total;
-}
+const INCENTIVE_STATUS_LABEL = { estimated: "Pending Approval", verified: "Verified", paid: "Paid", rejected: "Rejected", revoked: "Revoked" };
+// Reuses the shared statusTone() mapping where the label already exists there (Paid, Rejected,
+// Pending Approval) — only "Verified"/"Revoked" need an explicit tone of their own.
+const incentiveStatusTone = (status) => status === "verified" ? "info" : status === "revoked" ? "danger" : statusTone(INCENTIVE_STATUS_LABEL[status] || status);
 
 function IncentivesPage({ state, dispatch, role, userId, glassTheme }) {
   const isAdmin = ADMIN_LIKE.includes(role);
-  const [tab, setTab] = useState(isAdmin ? "rules" : "mine");
+  const [tab, setTab] = useState(isAdmin ? "approvals" : "mine");
 
-  // simple illustrative calculation for the logged-in user across periods.
-  // Government Fee quotations/invoices are pass-through and excluded — only Professional Fee revenue counts.
-  const dealsWon = state.deals.filter(d => {
-    if (d.stage !== "Won" || d.owner !== userId) return false;
-    const linkedQuote = state.quotations.find(q => q.dealId === d.id);
-    return !linkedQuote || linkedQuote.feeType !== "Government Fee";
-  }).length;
-  const jobsDone = state.jobCards.filter(j => j.status === "Completed" && j.assignees.includes(userId)).length;
-  const paymentsCollected = state.invoices.reduce((a,inv) => {
-    if (inv.feeType === "Government Fee") return a;
-    return a + inv.payments.filter(p=>p.by==="Accounts").length;
-  }, 0);
-
-  const rulesForRole = state.incentiveRules.filter(r => r.role === role);
-
-  const earned = { Daily: 0, Weekly: 0, Monthly: 0 };
-  rulesForRole.forEach(r => {
-    let count = 0;
-    if (role === "sales_exec") count = dealsWon;
-    if (role === "ops_member") count = jobsDone;
-    if (role === "accounts") count = paymentsCollected;
-    earned[r.period] += count * r.amount;
-  });
+  const myLines = state.myIncentiveLines || [];
+  const totals = { estimated: 0, verified: 0, paid: 0 };
+  myLines.forEach(l => { if (totals[l.status] != null) totals[l.status] += Number(l.final_amount); });
 
   return (
     <div className={glassTheme ? "theme-glass-page" : undefined}>
       <div className="tabbar">
         <button className={`tab ${tab==="mine"?"active":""}`} onClick={()=>setTab("mine")}>My incentives</button>
-        {isAdmin && <button className={`tab ${tab==="rules"?"active":""}`} onClick={()=>setTab("rules")}>Rules & payout report</button>}
+        {isAdmin && <button className={`tab ${tab==="approvals"?"active":""}`} onClick={()=>setTab("approvals")}>Approvals</button>}
+        {isAdmin && <button className={`tab ${tab==="settings"?"active":""}`} onClick={()=>setTab("settings")}>Settings</button>}
       </div>
 
       {tab === "mine" && (
         <div>
           <div className="side-note" style={{ marginTop:0, marginBottom:16 }}>
-            <AlertTriangle size={13} style={{verticalAlign:-2, marginRight:4}}/>Only Professional Fee revenue counts toward business volume and incentives — Government Fee amounts are pass-through and always excluded.
+            <AlertTriangle size={13} style={{verticalAlign:-2, marginRight:4}}/>Only Professional Fee revenue counts toward incentives — Government Fee amounts are pass-through and always excluded.
           </div>
           <div className="agw-grid" style={{ gridTemplateColumns: "repeat(3,1fr)", marginBottom: 18 }}>
-            {["Daily","Weekly","Monthly"].map(p => (
-              <div className="agw-card" key={p} style={{ borderColor: "#F2C089" }}>
-                <div className="kpi-label">{p} incentive earned</div>
-                <div className="kpi-value disp" style={{ color:"var(--gold)" }}>{money(earned[p])}</div>
-              </div>
-            ))}
+            <div className="agw-card" style={{ borderColor: "#F2C089" }}>
+              <div className="kpi-label">Pending approval</div>
+              <div className="kpi-value disp" style={{ color:"var(--gold)" }}>{money(totals.estimated)}</div>
+            </div>
+            <div className="agw-card" style={{ borderColor: "#F2C089" }}>
+              <div className="kpi-label">Verified, awaiting payout</div>
+              <div className="kpi-value disp" style={{ color:"var(--gold)" }}>{money(totals.verified)}</div>
+            </div>
+            <div className="agw-card" style={{ borderColor: "#F2C089" }}>
+              <div className="kpi-label">Paid out</div>
+              <div className="kpi-value disp" style={{ color:"var(--gold)" }}>{money(totals.paid)}</div>
+            </div>
           </div>
-          <div className="agw-card">
-            <strong style={{ fontSize:13 }}>Your active incentive rules</strong>
-            <table className="agw-table" style={{ marginTop:10 }}>
-              <thead><tr><th>Period</th><th>Metric</th><th>Rate</th></tr></thead>
+          <div className="agw-card" style={{ padding:0 }}>
+            <table className="agw-table">
+              <thead><tr><th>Customer</th><th>Quotation</th><th>Collected (PF)</th><th>Rate</th><th>Incentive</th><th>Status</th><th>Date</th></tr></thead>
               <tbody>
-                {rulesForRole.length === 0 && <tr><td colSpan={3} style={{color:"var(--ink-soft)"}}>No incentive rules configured for your role yet.</td></tr>}
-                {rulesForRole.map(r => <tr key={r.id}><td>{r.period}</td><td>{r.metric}</td><td className="mono">{r.metric.includes("%") ? r.amount+"%" : "QAR "+r.amount}</td></tr>)}
+                {myLines.length === 0 && <tr><td colSpan={7} style={{color:"var(--ink-soft)"}}>No incentives yet.</td></tr>}
+                {myLines.map(l => (
+                  <tr key={l.id}>
+                    <td>{l.customer}</td>
+                    <td className="mono">{l.quotation_id}</td>
+                    <td className="mono">{money(l.base_amount)}</td>
+                    <td className="mono">{(Number(l.rate) * 100).toFixed(1)}%</td>
+                    <td className="mono">{money(l.final_amount)}</td>
+                    <td>
+                      <Stamp tone={incentiveStatusTone(l.status)}>{INCENTIVE_STATUS_LABEL[l.status]}</Stamp>
+                      {l.refund_flagged_at && <AlertTriangle size={12} style={{ marginLeft:6, color:"var(--danger)", verticalAlign:-1 }} />}
+                    </td>
+                    <td>{fmtDate(l.created_at)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {tab === "rules" && isAdmin && <IncentiveRulesAdmin state={state} dispatch={dispatch} />}
+      {tab === "approvals" && isAdmin && <IncentiveApprovals state={state} dispatch={dispatch} />}
+      {tab === "settings" && isAdmin && <IncentiveSettingsAdmin state={state} dispatch={dispatch} />}
     </div>
   );
 }
 
-function IncentiveRulesAdmin({ state, dispatch }) {
-  const blank = { role:"sales_exec", period:"Daily", metric:"", amount:0 };
-  const [form, setForm] = useState(blank);
-  const [editingId, setEditingId] = useState(null);
-  const [removeRule, setRemoveRule] = useState(null);
+function IncentiveApprovals({ state, dispatch }) {
+  const [tab, setTab] = useState("estimated");
+  const [verifying, setVerifying] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+  const [revoking, setRevoking] = useState(null);
+  const confirm = useConfirm();
+  const lines = state.incentiveLines || [];
+  const STATUS_TABS = [
+    { key:"estimated", label:"Pending Approval" },
+    { key:"verified", label:"Verified" },
+    { key:"paid", label:"Paid" },
+    { key:"closed", label:"Rejected/Revoked" },
+  ];
+  const rowsFor = (key) => key === "closed" ? lines.filter(l=>l.status==="rejected"||l.status==="revoked") : lines.filter(l=>l.status===key);
+  const filtered = rowsFor(tab);
 
-  const startEdit = (r) => { setEditingId(r.id); setForm({ role:r.role, period:r.period, metric:r.metric, amount:r.amount }); };
-  const cancelEdit = () => { setEditingId(null); setForm(blank); };
-  const save = () => {
-    if (editingId) dispatch({ type:"UPDATE_INCENTIVE_RULE", id:editingId, payload:form });
-    else dispatch({ type:"ADD_INCENTIVE_RULE", payload:form });
-    cancelEdit();
+  const markPaid = async (l) => {
+    if (await confirm({ title:`Mark ${l.id} as paid?`, body:`${l.salesperson_name} — ${money(l.final_amount)}.`, confirmLabel:"Mark paid" })) {
+      dispatch({ type:"PAY_INCENTIVE_LINE", id:l.id });
+    }
   };
 
   return (
     <div>
-      <div className="agw-card" style={{ padding: 0, marginBottom: 18 }}>
+      <div className="tabbar">
+        {STATUS_TABS.map(t => <button key={t.key} className={`tab ${tab===t.key?"active":""}`} onClick={()=>setTab(t.key)}>{t.label} ({rowsFor(t.key).length})</button>)}
+      </div>
+      <div className="agw-card" style={{ padding:0 }}>
         <table className="agw-table">
-          <thead><tr><th>Role</th><th>Period</th><th>Metric</th><th>Rate</th><th></th></tr></thead>
+          <thead><tr><th>Salesperson</th><th>Customer</th><th>Quotation</th><th>Collected (PF)</th><th>Incentive</th><th>Date</th><th></th></tr></thead>
           <tbody>
-            {state.incentiveRules.map(r => (
-              <tr key={r.id}>
-                <td><span className="pill">{ROLE_LABEL[r.role]}</span></td>
-                <td>{r.period}</td>
-                <td>{r.metric}</td>
-                <td className="mono">{r.metric.includes("%") ? r.amount+"%" : "QAR "+r.amount}</td>
-                <td><RowActions onEdit={()=>startEdit(r)} onRemove={()=>setRemoveRule(r)} /></td>
+            {filtered.length === 0 && <tr><td colSpan={7} style={{color:"var(--ink-soft)"}}>Nothing here.</td></tr>}
+            {filtered.map(l => (
+              <tr key={l.id}>
+                <td>{l.salesperson_name}</td>
+                <td>{l.customer}</td>
+                <td className="mono">{l.quotation_id}</td>
+                <td className="mono">{money(l.base_amount)}</td>
+                <td className="mono">{money(l.final_amount)}</td>
+                <td>{fmtDate(l.created_at)}</td>
+                <td style={{ display:"flex", gap:6, alignItems:"center" }}>
+                  {l.refund_flagged_at && (l.status==="estimated"||l.status==="verified"||l.status==="paid") && (
+                    <span title="A refund was recorded on this quotation — review before approving further">
+                      <AlertTriangle size={14} style={{ color:"var(--danger)" }} />
+                    </span>
+                  )}
+                  {l.status === "estimated" && <>
+                    <button className="btn btn-sm btn-primary" onClick={()=>setVerifying(l)}>Verify</button>
+                    <button className="btn btn-sm" onClick={()=>setRejecting(l)}>Reject</button>
+                  </>}
+                  {l.status === "verified" && <>
+                    <button className="btn btn-sm btn-primary" onClick={()=>markPaid(l)}>Mark paid</button>
+                    <button className="btn btn-sm" onClick={()=>setRevoking(l)}>Revoke</button>
+                  </>}
+                  {l.status === "paid" && <button className="btn btn-sm" onClick={()=>setRevoking(l)}>Revoke</button>}
+                  {l.status === "rejected" && <span style={{ fontSize:12, color:"var(--ink-soft)" }}>{l.reject_reason}</span>}
+                  {l.status === "revoked" && <span style={{ fontSize:12, color:"var(--ink-soft)" }}>{l.revoke_reason}</span>}
+                </td>
               </tr>
             ))}
-            {state.incentiveRules.length === 0 && <tr><td colSpan={5} style={{color:"var(--ink-soft)"}}>No incentive rules yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {verifying && <IncentiveVerifyModal line={verifying} dispatch={dispatch} onClose={()=>setVerifying(null)} />}
+      {rejecting && <IncentiveReasonModal title={`Reject ${rejecting.id}?`} confirmLabel="Reject"
+        onConfirm={(reason)=>dispatch({ type:"REJECT_INCENTIVE_LINE", id:rejecting.id, reason })} onClose={()=>setRejecting(null)} />}
+      {revoking && <IncentiveReasonModal title={`Revoke ${revoking.id}?`} confirmLabel="Revoke"
+        onConfirm={(reason)=>dispatch({ type:"REVOKE_INCENTIVE_LINE", id:revoking.id, reason })} onClose={()=>setRevoking(null)} />}
+    </div>
+  );
+}
+
+function IncentiveReasonModal({ title, confirmLabel, onConfirm, onClose }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async () => {
+    if (!reason.trim()) { setError("A reason is required"); return; }
+    setBusy(true);
+    try { await onConfirm(reason.trim()); onClose(); }
+    catch (err) { setError(err instanceof ApiError ? err.message : "Couldn't save — please try again."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="field"><label>Reason</label><textarea rows={3} value={reason} onChange={e=>setReason(e.target.value)} /></div>
+      {error && <div className="side-note" style={{ borderColor:"var(--danger)", color:"var(--danger)", marginTop:8 }}>{error}</div>}
+      <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:16 }}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={busy} onClick={submit}>{busy ? "Saving…" : confirmLabel}</button>
+      </div>
+    </Modal>
+  );
+}
+
+// Mirrors calcFlatIncentive's exact formula (src/utils/incentiveCalc.js) for a live preview —
+// the server recomputes with the same formula on save, using the line's own stored `rate`
+// (already blended for a slab line), so this preview always matches what actually gets saved.
+function IncentiveVerifyModal({ line, dispatch, onClose }) {
+  const [bankCharges, setBankCharges] = useState(0);
+  const [otherCosts, setOtherCosts] = useState(0);
+  const [overrideFinal, setOverrideFinal] = useState(false);
+  const [finalAmountOverride, setFinalAmountOverride] = useState(line.final_amount);
+  const [overrideNote, setOverrideNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const net = Math.max(0, Number(line.base_amount) - (Number(bankCharges) || 0) - (Number(otherCosts) || 0));
+  const calculated = Math.round((net * Number(line.rate) + Number.EPSILON) * 100) / 100;
+  const naturalFinal = Math.round(calculated + Number.EPSILON);
+
+  const save = async () => {
+    setError("");
+    if (overrideFinal && Math.abs(Number(finalAmountOverride) - naturalFinal) > 0.005 && !overrideNote.trim()) {
+      setError("A note is required when overriding the amount");
+      return;
+    }
+    setBusy(true);
+    try {
+      await dispatch({ type:"VERIFY_INCENTIVE_LINE", id: line.id, payload:{
+        bankCharges: Number(bankCharges) || 0, otherCosts: Number(otherCosts) || 0,
+        finalAmountOverride: overrideFinal ? Number(finalAmountOverride) : undefined,
+        overrideNote: overrideFinal ? overrideNote.trim() : undefined,
+      }});
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't verify — please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={`Verify ${line.id}`} sub={`${line.salesperson_name || ""} — ${line.customer}`} onClose={onClose}>
+      <div className="row2">
+        <div className="field"><label>Bank charges</label><input type="number" value={bankCharges} onChange={e=>setBankCharges(e.target.value)} /></div>
+        <div className="field"><label>Other costs</label><input type="number" value={otherCosts} onChange={e=>setOtherCosts(e.target.value)} /></div>
+      </div>
+      <div className="side-note" style={{ marginTop:4 }}>Net {money(net)} × {(Number(line.rate) * 100).toFixed(1)}% = {money(calculated)} → rounds to <strong>{money(naturalFinal)}</strong></div>
+      <label style={{ display:"flex", alignItems:"center", gap:6, marginTop:10, fontSize:13 }}>
+        <input type="checkbox" checked={overrideFinal} onChange={e=>{ setOverrideFinal(e.target.checked); setFinalAmountOverride(naturalFinal); }} /> Override the final payout amount
+      </label>
+      {overrideFinal && <>
+        <div className="field"><label>Final amount (QAR)</label><input type="number" value={finalAmountOverride} onChange={e=>setFinalAmountOverride(e.target.value)} /></div>
+        <div className="field"><label>Note (required)</label><input value={overrideNote} onChange={e=>setOverrideNote(e.target.value)} placeholder="Why this differs from the calculated amount" /></div>
+      </>}
+      {error && <div className="side-note" style={{ borderColor:"var(--danger)", color:"var(--danger)", marginTop:8 }}>{error}</div>}
+      <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:16 }}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Verify"}</button>
+      </div>
+    </Modal>
+  );
+}
+
+function IncentiveSettingsAdmin({ state, dispatch }) {
+  const [configuring, setConfiguring] = useState(null);
+  const [planModal, setPlanModal] = useState(null); // {} = new plan, a plan object = editing, null = closed
+  const [removePlan, setRemovePlan] = useState(null);
+  const plans = state.incentivePlans || [];
+  const planName = (id) => plans.find(p=>p.id===id)?.name || "—";
+
+  return (
+    <div>
+      <div className="agw-card" style={{ padding:0, marginBottom:18 }}>
+        <strong style={{ fontSize:13, display:"block", padding:"12px 14px 0" }}>Salesperson setup</strong>
+        <table className="agw-table">
+          <thead><tr><th>Name</th><th>Type</th><th>Rate / Plan</th><th></th></tr></thead>
+          <tbody>
+            {(state.incentiveSettings || []).map(u => (
+              <tr key={u.id}>
+                <td>{u.name}</td>
+                <td>{u.incentiveType ? (u.incentiveType === "flat" ? "Flat rate" : "Slab plan") : <span style={{ color:"var(--ink-soft)" }}>Not configured</span>}</td>
+                <td className="mono">{u.incentiveType === "flat" ? `${(Number(u.defaultRate) * 100).toFixed(1)}%` : u.incentiveType === "slab" ? planName(u.incentivePlanId) : "—"}</td>
+                <td><button className="btn btn-sm" onClick={()=>setConfiguring(u)}>Configure</button></td>
+              </tr>
+            ))}
+            {(state.incentiveSettings || []).length === 0 && <tr><td colSpan={4} style={{ color:"var(--ink-soft)" }}>No users found.</td></tr>}
           </tbody>
         </table>
       </div>
 
-      <div className="agw-card">
-        <strong style={{ fontSize:13 }}>{editingId ? "Edit incentive rule" : "Add incentive rule"}</strong>
-        <div className="row3" style={{ marginTop: 10 }}>
-          <div className="field"><label>Applies to</label>
-            <select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>
-              {["sales_exec","sales_manager","ops_member","ops_manager","pro_head","pro","accounts"].map(r=><option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-            </select>
-          </div>
-          <div className="field"><label>Period</label>
-            <select value={form.period} onChange={e=>setForm({...form,period:e.target.value})}>
-              {["Daily","Weekly","Monthly"].map(p=><option key={p}>{p}</option>)}
-            </select>
-          </div>
-          <div className="field"><label>Rate (QAR or %)</label><input type="number" value={form.amount} onChange={e=>setForm({...form,amount:(e.target.value === "" ? "" : Number(e.target.value))})} /></div>
+      <div className="agw-card" style={{ padding:0 }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 14px 0" }}>
+          <strong style={{ fontSize:13 }}>Slab plans</strong>
+          <button className="btn btn-sm" onClick={()=>setPlanModal({})}>+ New plan</button>
         </div>
-        <div className="field"><label>Metric description</label><input value={form.metric} onChange={e=>setForm({...form,metric:e.target.value})} placeholder="e.g. Per job card completed" /></div>
-        <div style={{ display:"flex", gap:8 }}>
-          <button className="btn btn-primary btn-sm" disabled={!form.metric} onClick={save}>{editingId ? "Save changes" : "Add rule"}</button>
-          {editingId && <button className="btn btn-sm" onClick={cancelEdit}>Cancel</button>}
-        </div>
+        <table className="agw-table">
+          <thead><tr><th>Name</th><th>Slabs</th><th></th></tr></thead>
+          <tbody>
+            {plans.map(p => (
+              <tr key={p.id}>
+                <td>{p.name}</td>
+                <td style={{ fontSize:12 }}>{(p.slabs || []).map((s,i) => <span key={i} style={{ marginRight:10 }}>{s.to == null ? `${s.from}+` : `${s.from}–${s.to}`}: {(Number(s.rate) * 100).toFixed(0)}%</span>)}</td>
+                <td><RowActions onEdit={()=>setPlanModal(p)} onRemove={()=>setRemovePlan(p)} /></td>
+              </tr>
+            ))}
+            {plans.length === 0 && <tr><td colSpan={3} style={{ color:"var(--ink-soft)" }}>No slab plans yet.</td></tr>}
+          </tbody>
+        </table>
       </div>
 
-      {removeRule && <ConfirmModal title="Remove incentive rule?" body={`${ROLE_LABEL[removeRule.role]} — ${removeRule.metric}`} onConfirm={()=>dispatch({type:"DELETE_INCENTIVE_RULE", id:removeRule.id})} onClose={()=>setRemoveRule(null)} />}
+      {configuring && <IncentiveUserSettingsModal user={configuring} plans={plans} dispatch={dispatch} onClose={()=>setConfiguring(null)} />}
+      {planModal && <IncentivePlanModal plan={planModal.id ? planModal : null} dispatch={dispatch} onClose={()=>setPlanModal(null)} />}
+      {removePlan && <ConfirmModal title={`Delete "${removePlan.name}"?`} body="Anyone currently on this plan will show as Not Configured until given a new one." confirmLabel="Delete"
+        onConfirm={()=>dispatch({ type:"DELETE_INCENTIVE_PLAN", id:removePlan.id })} onClose={()=>setRemovePlan(null)} />}
     </div>
+  );
+}
+
+function IncentiveUserSettingsModal({ user, plans, dispatch, onClose }) {
+  const [incentiveType, setIncentiveType] = useState(user.incentiveType || "flat");
+  const [ratePct, setRatePct] = useState(user.defaultRate != null ? Math.round(Number(user.defaultRate) * 1000) / 10 : "");
+  const [planId, setPlanId] = useState(user.incentivePlanId || plans[0]?.id || "");
+  const [effectiveFrom, setEffectiveFrom] = useState(daysFromNow(0));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setError("");
+    if (incentiveType === "flat" && ratePct === "") { setError("Enter a rate"); return; }
+    if (incentiveType === "slab" && !planId) { setError("Pick a plan"); return; }
+    setBusy(true);
+    try {
+      await dispatch({ type:"UPDATE_INCENTIVE_SETTINGS", userId:user.id, payload:{
+        incentiveType, rate: incentiveType === "flat" ? Number(ratePct) / 100 : undefined,
+        planId: incentiveType === "slab" ? planId : undefined, effectiveFrom,
+      }});
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save — please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={`Incentive setup — ${user.name}`} onClose={onClose}>
+      <div className="row2">
+        <div className="field"><label>Type</label>
+          <select value={incentiveType} onChange={e=>setIncentiveType(e.target.value)}>
+            <option value="flat">Flat rate</option>
+            <option value="slab">Slab plan</option>
+          </select>
+        </div>
+        <div className="field"><label>Effective from</label><input type="date" value={effectiveFrom} onChange={e=>setEffectiveFrom(e.target.value)} /></div>
+      </div>
+      {incentiveType === "flat"
+        ? <div className="field"><label>Rate (%)</label><input type="number" value={ratePct} onChange={e=>setRatePct(e.target.value)} placeholder="e.g. 35" /></div>
+        : <div className="field"><label>Plan</label>
+            <select value={planId} onChange={e=>setPlanId(e.target.value)}>
+              {plans.length === 0 && <option value="">No plans yet — create one first</option>}
+              {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>}
+      {error && <div className="side-note" style={{ borderColor:"var(--danger)", color:"var(--danger)", marginTop:8 }}>{error}</div>}
+      <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:16 }}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+      </div>
+    </Modal>
+  );
+}
+
+// `from` for each slab is derived, not entered — calcSlabIncentive (incentiveCalc.js) only ever
+// walks slabs using each one's `to`, so the admin only needs to set where a band ends and its
+// rate; this just computes a readable "from" for display from the previous band's end.
+function IncentivePlanModal({ plan, dispatch, onClose }) {
+  const [name, setName] = useState(plan?.name || "");
+  const toPct = (r) => (r == null ? "" : Math.round(Number(r) * 1000) / 10);
+  const fromPct = (p) => (p === "" || p == null ? 0 : Number(p) / 100);
+  const [rows, setRows] = useState(() => plan?.slabs?.length
+    ? plan.slabs.map(s => ({ to: s.to == null ? "" : s.to, ratePct: toPct(s.rate), openEnded: s.to == null }))
+    : [{ to: "", ratePct: "", openEnded: false }, { to: "", ratePct: "", openEnded: true }]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const updateRow = (i, patch) => setRows(rs => rs.map((r, idx) => idx === i ? { ...r, ...patch } : r));
+  const addRow = () => setRows(rs => {
+    const copy = [...rs];
+    copy[copy.length - 1] = { ...copy[copy.length - 1], openEnded: false };
+    copy.push({ to: "", ratePct: "", openEnded: true });
+    return copy;
+  });
+  const removeRow = (i) => setRows(rs => {
+    if (rs.length <= 1) return rs;
+    const copy = rs.filter((_, idx) => idx !== i);
+    copy[copy.length - 1] = { ...copy[copy.length - 1], openEnded: true, to: "" };
+    return copy;
+  });
+
+  const buildSlabs = () => {
+    let from = 0;
+    return rows.map((r) => {
+      const to = r.openEnded ? null : Number(r.to || 0);
+      const slab = { from, to, rate: fromPct(r.ratePct) };
+      if (to != null) from = to + 0.01;
+      return slab;
+    });
+  };
+
+  const save = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      const slabs = buildSlabs();
+      if (plan) await dispatch({ type:"UPDATE_INCENTIVE_PLAN", id: plan.id, payload:{ name, slabs } });
+      else await dispatch({ type:"ADD_INCENTIVE_PLAN", payload:{ name, slabs } });
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save this plan — please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={plan ? `Edit ${plan.name}` : "New incentive plan"} onClose={onClose}>
+      <div className="field"><label>Plan name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Standard Sales Slabs" /></div>
+      <table className="agw-table" style={{ marginTop:10 }}>
+        <thead><tr><th>Up to (QAR)</th><th>Rate</th><th></th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              <td>{r.openEnded ? <span style={{ color:"var(--ink-soft)" }}>and above</span> : <input type="number" value={r.to} onChange={e=>updateRow(i, { to:e.target.value })} style={{ width:110 }} />}</td>
+              <td><input type="number" value={r.ratePct} onChange={e=>updateRow(i, { ratePct:e.target.value })} style={{ width:80 }} />%</td>
+              <td>{rows.length > 1 && <button className="btn btn-ghost btn-sm" onClick={()=>removeRow(i)}><X size={13}/></button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button className="btn btn-sm" style={{ marginTop:8 }} onClick={addRow}>+ Add slab</button>
+      {error && <div className="side-note" style={{ borderColor:"var(--danger)", color:"var(--danger)", marginTop:8 }}>{error}</div>}
+      <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop:16 }}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={!name.trim() || busy} onClick={save}>{busy ? "Saving…" : "Save plan"}</button>
+      </div>
+    </Modal>
   );
 }
 
@@ -10290,7 +10551,9 @@ function EmployeeHrCard({ e, state, dispatch, isAdmin, userId, onOpenDocs, onOpe
   const onLeaveToday = state.leaveRequests.some(r => r.employeeId === e.id && r.status === "Approved" && r.startDate <= today && r.endDate >= today);
   const status = onLeaveToday ? "Leave" : todayStatus;
   const flagged = e.docs.filter(d => docState(d.expiry).label !== "Valid");
-  const incentive = computeIncentive(e, state);
+  // Paid-out total only — state.incentiveLines is the admin-wide list (empty for a non-admin
+  // viewer, who simply won't see this tile at all; see isSalesRole guard below).
+  const incentive = (state.incentiveLines || []).filter(l => l.salesperson_id === e.id && l.status === "paid").reduce((a, l) => a + Number(l.final_amount), 0);
   const isSelf = e.id === userId;
   const canEditPhoto = isAdmin || isSelf;
 
@@ -10348,10 +10611,12 @@ function EmployeeHrCard({ e, state, dispatch, isAdmin, userId, onOpenDocs, onOpe
       )}
 
       <div className="row2" style={{ marginTop: 12 }}>
-        <div style={{ background:"var(--page)", borderRadius:10, padding:"8px 10px" }}>
-          <div style={{ fontSize:10.5, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:".03em" }}>Incentive earned</div>
-          <div className="disp" style={{ fontSize:15, color:"var(--gold)" }}>{money(incentive)}</div>
-        </div>
+        {e.roles.some(isSalesRole) && (
+          <div style={{ background:"var(--page)", borderRadius:10, padding:"8px 10px" }}>
+            <div style={{ fontSize:10.5, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:".03em" }}>Incentive paid out</div>
+            <div className="disp" style={{ fontSize:15, color:"var(--gold)" }}>{money(incentive)}</div>
+          </div>
+        )}
         <div style={{ background:"var(--page)", borderRadius:10, padding:"8px 10px" }}>
           <div style={{ fontSize:10.5, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:".03em" }}>Leave balance</div>
           <div className="disp" style={{ fontSize:15 }}>{e.leaveBalance ?? 21} days</div>
@@ -12078,7 +12343,7 @@ function UsersReport({ state, range }) {
     return {
       e, present, absent, onLeaveDays,
       leaveRequests: leaveRequests.length, approvedLeave,
-      incentive: computeIncentive(e, state),
+      incentive: (state.incentiveLines || []).filter(l => l.salesperson_id === e.id && l.status === "paid" && inRange(l.paid_at, range)).reduce((a, l) => a + Number(l.final_amount), 0),
     };
   }).sort((a,b) => a.e.name.localeCompare(b.e.name));
 
@@ -12181,22 +12446,28 @@ function AttendanceHRReport({ state, range }) {
 }
 
 function IncentivesReport({ state, range }) {
-  const rows = state.employees.map(e => ({ e, incentive: computeIncentive(e, state) })).filter(r => r.incentive > 0 || r.e.roles.some(r2=>state.incentiveRules.some(ir=>ir.role===r2)));
+  // Pending Approval + Verified + Paid, scoped to this period by when the line was created
+  // (i.e. when the triggering payment was recorded) — rejected/revoked lines contributed nothing
+  // and are excluded.
+  const lines = (state.incentiveLines || []).filter(l => inRange(l.created_at, range) && l.status !== "rejected" && l.status !== "revoked");
+  const bySalesperson = {};
+  lines.forEach(l => { bySalesperson[l.salesperson_id] = (bySalesperson[l.salesperson_id] || 0) + Number(l.final_amount); });
+  const rows = state.employees.map(e => ({ e, incentive: bySalesperson[e.id] || 0 })).filter(r => r.incentive > 0);
   const total = rows.reduce((a,r)=>a+r.incentive,0);
 
   return (
     <div>
       <ReportKpis items={[
-        { label:"Team members with rules", value: rows.length },
-        { label:"Total incentive value", value: money(total) },
+        { label:"Salespeople with incentives", value: rows.length },
+        { label:"Total incentive value (period)", value: money(total) },
       ]} />
-      <ReportTableCard title="Incentive earned by employee" empty={rows.length===0 ? "No incentive rules configured yet." : null} emptyIcon={Coins}
+      <ReportTableCard title="Incentive earned by salesperson" empty={rows.length===0 ? "No incentives recorded in this period." : null} emptyIcon={Coins}
         onExport={rows.length ? ()=>exportCSV("incentives.csv", ["Employee","Roles","Department","Incentive (QAR)"],
           rows.map(r=>[r.e.name, r.e.roles.map(x=>ROLE_LABEL[x]).join(" + "), r.e.dept, r.incentive])) : null}
         onExportExcel={rows.length ? ()=>exportExcel("incentives.xlsx", ["Employee","Roles","Department","Incentive (QAR)"],
           rows.map(r=>[r.e.name, r.e.roles.map(x=>ROLE_LABEL[x]).join(" + "), r.e.dept, r.incentive])) : null}>
         <table className="agw-table">
-          <thead><tr><th>Employee</th><th>Roles</th><th>Department</th><th>Incentive earned</th></tr></thead>
+          <thead><tr><th>Employee</th><th>Roles</th><th>Department</th><th>Incentive (period)</th></tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.e.id}>
@@ -12209,7 +12480,7 @@ function IncentivesReport({ state, range }) {
           </tbody>
         </table>
       </ReportTableCard>
-      <div className="side-note" style={{marginTop:-8}}>Note: this is a running total across all recorded activity, not scoped to the selected period — the incentive engine (Incentives page) tracks per-cycle payout separately.</div>
+      <div className="side-note" style={{marginTop:-8}}>Includes Pending Approval, Verified and Paid lines created in this period. See the Incentives page for the full per-line approval workflow.</div>
     </div>
   );
 }

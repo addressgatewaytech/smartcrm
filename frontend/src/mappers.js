@@ -211,8 +211,6 @@ export const mapQuotationTemplates = (raw) => {
   return out;
 };
 
-export const mapIncentiveRule = (r) => ({ id: r.id, role: r.role, period: r.period, metric: r.metric, amount: Number(r.amount) });
-
 export const mapItemCatalogEntry = (r) => ({
   id: r.id, name: r.name, description: r.description, note: r.note || "",
   feeType: r.fee_type, price: Number(r.price), service: r.service || "",
