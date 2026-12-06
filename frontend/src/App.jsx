@@ -11577,7 +11577,13 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
   const [saving, setSaving] = useState(false);
   const toggleRole = (r) => setForm(f => ({ ...f, roles: f.roles.includes(r) ? f.roles.filter(x=>x!==r) : [...f.roles, r] }));
   const [query, setQuery] = useState("");
-  const visibleUsers = state.employees.filter(e => [e.name, e.dept, e.designation, e.email].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  // Deactivated accounts are hidden from the main list by default — toggle to bring them back
+  // into view instead of having them clutter every page of active users.
+  const [showDeactivated, setShowDeactivated] = useState(false);
+  const deactivatedCount = state.employees.filter(e => e.active === false).length;
+  const visibleUsers = state.employees.filter(e =>
+    (showDeactivated || e.active !== false) &&
+    [e.name, e.dept, e.designation, e.email].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const pg = usePagination(visibleUsers);
 
   const openEdit = (e) => { setEditUser(e); setForm({ name:e.name, email:e.email||"", password:"", roles:e.roles, dept:e.dept, initials:e.initials, joinedDate: (e.joined||"").slice(0,10), dateOfBirth: (e.dateOfBirth||"").slice(0,10), designation:e.designation||"", category:e.category||"Staff", listAsEmployee: e.listAsEmployee !== false }); setSaveError(""); };
@@ -11619,6 +11625,12 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
               <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search users"
                 style={{ width:"100%", border:"1px solid var(--hair)", borderRadius:10, padding:"7px 12px 7px 34px", fontSize:13, background:"var(--surface)" }} />
             </div>
+            {deactivatedCount > 0 && (
+              <label style={{ display:"flex", alignItems:"center", gap:6, fontSize:12.5, color:"var(--ink-soft)", whiteSpace:"nowrap" }}>
+                <input type="checkbox" checked={showDeactivated} onChange={e=>setShowDeactivated(e.target.checked)} />
+                Show deactivated ({deactivatedCount})
+              </label>
+            )}
             <button className="btn btn-sm" onClick={()=>exportCSV("users.csv",
               ["Name","Email","Designation","Roles","Category","Department","Status"],
               visibleUsers.map(e=>[e.name, e.email||"", e.designation||"", e.roles.map(r=>ROLE_LABEL[r]).join(", "), e.category||"Staff", e.dept, e.active===false?"Deactivated":"Active"]))}>
@@ -11638,7 +11650,7 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
           <thead><tr><th>#</th><th>User</th><th>Roles</th><th>Category</th><th>Department</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {pg.pageRows.map((e, i) => (
-              <tr key={e.id}>
+              <tr key={e.id} style={e.active === false ? { opacity:0.6 } : undefined}>
                 <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
                 <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{e.initials}</span>{e.name}</td>
                 <td style={{display:"flex",gap:4,flexWrap:"wrap"}}>{e.roles.map(r=><span key={r} className="pill">{ROLE_LABEL[r]}</span>)}</td>
