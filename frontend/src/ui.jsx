@@ -49,6 +49,7 @@ export const isAssignable = (employee) => {
   if (employee.active === false) return false;
   const roles = employee.roles || [];
   if (roles.includes("viewer")) return false;
+  if (employee.category === "Guest") return false;
   if (employee.category === "Management" && !roles.some((r) => OPERATIONAL_ROLES.includes(r))) return false;
   return true;
 };

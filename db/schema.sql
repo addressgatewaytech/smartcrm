@@ -30,8 +30,10 @@ CREATE TABLE IF NOT EXISTS users (
   designation   VARCHAR(200),                     -- derived (roles joined) but cached for display/reports
   -- Simple Admin-set tag, independent of roles/HR fields: Management-tagged users are excluded
   -- from assignee pickers (Job Cards, Tasks, Lead Assignment) since they oversee/approve work
-  -- rather than being handed it directly. No other access difference between the two.
-  category      ENUM('Management','Staff') NOT NULL DEFAULT 'Staff',
+  -- rather than being handed it directly. Guest is excluded from assignee pickers unconditionally
+  -- (unlike Management, which still assigns if they hold an operational role) and defaults to
+  -- list_as_employee = 0, below, since a guest isn't real staff — see isAssignable, ui.jsx.
+  category      ENUM('Management','Staff','Guest') NOT NULL DEFAULT 'Staff',
   -- Photo bytes live in the DB, not on disk under uploads/ — this app's host redeploys on every
   -- git push and doesn't preserve files written outside of git, so anything saved to uploads/
   -- in production gets wiped on the next deploy. photo_url just holds the serving URL

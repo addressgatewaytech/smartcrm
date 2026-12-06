@@ -9795,6 +9795,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
             <button className={`tab ${teamCategory==="All"?"active":""}`} onClick={()=>setTeamCategory("All")}>All</button>
             <button className={`tab ${teamCategory==="Staff"?"active":""}`} onClick={()=>setTeamCategory("Staff")}>Staff</button>
             <button className={`tab ${teamCategory==="Management"?"active":""}`} onClick={()=>setTeamCategory("Management")}>Management</button>
+            <button className={`tab ${teamCategory==="Guest"?"active":""}`} onClick={()=>setTeamCategory("Guest")}>Guest</button>
           </div>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
             <div className="tabbar" style={{ marginBottom:0, borderBottom:"none" }}>
@@ -9837,7 +9838,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
                       {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{width:28,height:28,borderRadius:"50%",objectFit:"cover"}} /> : <span className="avatar">{e.initials}</span>}
                       {e.name}
                     </td>
-                    <td><Stamp tone={e.category==="Management" ? "gold" : "neutral"}>{e.category||"Staff"}</Stamp></td>
+                    <td><Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp></td>
                     <td>{e.dept}</td>
                     <td style={{fontSize:12.5}}>{e.designation}</td>
                     <td className="mono" style={{fontSize:12}}>{e.joined ? fmtDate(e.joined) : "—"}</td>
@@ -9961,6 +9962,7 @@ function EditHrDetailsModal({ employee: e, dispatch, onClose }) {
         <select value={form.category} onChange={ev=>setForm({...form,category:ev.target.value})}>
           <option value="Staff">Staff</option>
           <option value="Management">Management</option>
+          <option value="Guest">Guest</option>
         </select>
       </div>
       <div className="row2">
@@ -11654,7 +11656,7 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
                 <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
                 <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{e.initials}</span>{e.name}</td>
                 <td style={{display:"flex",gap:4,flexWrap:"wrap"}}>{e.roles.map(r=><span key={r} className="pill">{ROLE_LABEL[r]}</span>)}</td>
-                <td><Stamp tone={e.category==="Management" ? "gold" : "neutral"}>{e.category||"Staff"}</Stamp></td>
+                <td><Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp></td>
                 <td>{e.dept}</td>
                 <td>{e.active === false ? <Stamp tone="neutral">Deactivated</Stamp> : <Stamp tone="success">Active</Stamp>}</td>
                 <td style={{ display:"flex", gap:6, alignItems:"center" }}>
@@ -11685,11 +11687,13 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
           </div>
           <div className="field">
             <label>Category</label>
-            <select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>
+            <select value={form.category} onChange={e=>setForm({...form,category:e.target.value, listAsEmployee: e.target.value==="Guest" ? false : form.listAsEmployee})}>
               <option value="Staff">Staff</option>
               <option value="Management">Management</option>
+              <option value="Guest">Guest</option>
             </select>
             {form.category === "Management" && <div className="side-note" style={{marginTop:6}}>Management users don't show up as assignees for Job Cards, Tasks, or Lead Assignment.</div>}
+            {form.category === "Guest" && <div className="side-note" style={{marginTop:6}}>Guests don't show up as assignees either, and default to not being listed in HR's Employee directory below.</div>}
           </div>
           <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13, marginTop:4, marginBottom:10 }}>
             <input type="checkbox" checked={form.listAsEmployee} onChange={e=>setForm({...form,listAsEmployee:e.target.checked})} />

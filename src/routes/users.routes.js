@@ -7,6 +7,8 @@ const { requireRole, ROLE_LABEL } = require("../middleware/roles");
 const { nextId, today } = require("../utils/helpers");
 
 const router = express.Router();
+// Mirrors the users.category ENUM in schema.sql — anything else collapses to the "Staff" default.
+const resolveCategory = (category) => (category === "Management" || category === "Guest") ? category : "Staff";
 // Kept in memory, not written to disk (see photo_data below) — this host wipes anything under
 // uploads/ on every deploy since it isn't tracked in git.
 const photoUpload = multer({
@@ -51,7 +53,7 @@ router.post("/", requireRole(["super_admin", "admin"]), async (req, res) => {
   const resolvedDesignation = designation?.trim() || roles.map((r) => ROLE_LABEL[r]).join(" + ");
   await query(
     `INSERT INTO users (id, name, email, password_hash, roles, dept, initials, designation, category, joined_date, date_of_birth, list_as_employee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [id, name, email || null, hash, JSON.stringify(roles), dept || null, initials || name.slice(0, 2).toUpperCase(), resolvedDesignation, category === "Management" ? "Management" : "Staff", joinedDate || today(), dateOfBirth || null, listAsEmployee === false ? 0 : 1]
+    [id, name, email || null, hash, JSON.stringify(roles), dept || null, initials || name.slice(0, 2).toUpperCase(), resolvedDesignation, resolveCategory(category), joinedDate || today(), dateOfBirth || null, listAsEmployee === false ? 0 : 1]
   );
   res.status(201).json({ id });
 });
@@ -70,7 +72,7 @@ router.patch("/:id", requireRole(["super_admin", "admin"]), async (req, res) => 
   // overwrites it. It's only updated when the caller actually sends one.
   if (roles) { fields.push("roles = ?"); params.push(JSON.stringify(roles)); }
   if (designation !== undefined) { fields.push("designation = ?"); params.push(designation?.trim() || null); }
-  if (category !== undefined) { fields.push("category = ?"); params.push(category === "Management" ? "Management" : "Staff"); }
+  if (category !== undefined) { fields.push("category = ?"); params.push(resolveCategory(category)); }
   if (dept) { fields.push("dept = ?"); params.push(dept); }
   if (initials) { fields.push("initials = ?"); params.push(initials); }
   if (joinedDate !== undefined) { fields.push("joined_date = ?"); params.push(joinedDate || null); }
