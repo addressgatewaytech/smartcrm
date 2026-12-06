@@ -84,16 +84,37 @@ CREATE TABLE IF NOT EXISTS user_module_permissions (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- Status codes match the company's monthly payroll-attendance sheet (P/SL/A.Leave/Lay Off/HF/A).
+-- Friday (the weekly day off) is never stored here — it's derived purely from the date's
+-- day-of-week wherever the grid is shown/exported, same as any other calendar fact.
 CREATE TABLE IF NOT EXISTS attendance (
   id          VARCHAR(30) PRIMARY KEY,
   user_id     VARCHAR(20) NOT NULL,
   date        DATE NOT NULL,
-  status      ENUM('Present','Absent','Half Day','Leave','Vacation') NOT NULL DEFAULT 'Present',
+  status      ENUM('Present','Sick Leave','Annual Leave','Lay Off','Half Day','Absent') NOT NULL DEFAULT 'Present',
   in_time     VARCHAR(8),
   out_time    VARCHAR(8),
   marked_by   VARCHAR(20),
   UNIQUE KEY uniq_user_date (user_id, date),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- One salary structure per employee — the inputs behind the monthly payroll report (Gross/Net Pay
+-- = these components prorated against the month's attendance; see src/utils/payrollCalc.js).
+-- No history table (unlike Sales Incentives' user_plan_history) since a salary change here is
+-- meant to apply to the current/next payroll run, not retroactively recompute past months, which
+-- are generated and handed off (as PDF/Excel) at the time, not recalculated later.
+CREATE TABLE IF NOT EXISTS employee_salary (
+  user_id         VARCHAR(20) PRIMARY KEY,
+  basic_salary    DECIMAL(10,2) NOT NULL DEFAULT 0,
+  hra             DECIMAL(10,2) NOT NULL DEFAULT 0,
+  transport       DECIMAL(10,2) NOT NULL DEFAULT 0,
+  food_allowance  DECIMAL(10,2) NOT NULL DEFAULT 0,
+  other_allowance DECIMAL(10,2) NOT NULL DEFAULT 0,
+  updated_by      VARCHAR(20),
+  updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS leave_requests (
