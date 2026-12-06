@@ -9734,7 +9734,11 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
   const todayStatusOf = (e) => e.attendance.find(a => a.date === today)?.status || "Present";
   const onVacationToday = (e) => !onLeaveToday(e) && todayStatusOf(e) === "Annual Leave";
 
-  const filtered = state.employees.filter(e => {
+  // The live Team list (and everything derived from it below) excludes resigned/deactivated staff
+  // and any login explicitly unticked from "List in Employee directory" (Users & Roles) — resigned
+  // people belong in HR's separate Resigned tab, not mixed into the active roster.
+  const liveEmployees = state.employees.filter(e => e.active !== false && e.listAsEmployee !== false);
+  const filtered = liveEmployees.filter(e => {
     if (teamCategory !== "All" && (e.category || "Staff") !== teamCategory) return false;
     const haystack = [e.name, e.dept, e.designation].filter(Boolean).join(" ").toLowerCase();
     return haystack.includes(query.trim().toLowerCase());
@@ -9745,9 +9749,9 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
   const myPendingCount = state.leaveRequests.filter(r => r.status === "Pending" && r.employeeId === userId).length;
   const pendingPunchCount = state.punchRequests.filter(r => r.status === "Pending").length;
   const myPendingPunchCount = state.punchRequests.filter(r => r.status === "Pending" && r.employeeId === userId).length;
-  const onLeaveCount = state.employees.filter(onLeaveToday).length;
-  const onVacationCount = state.employees.filter(onVacationToday).length;
-  const expiringDocsCount = state.employees.flatMap(e=>e.docs).filter(d => docState(d.expiry).label !== "Valid").length;
+  const onLeaveCount = liveEmployees.filter(onLeaveToday).length;
+  const onVacationCount = liveEmployees.filter(onVacationToday).length;
+  const expiringDocsCount = liveEmployees.flatMap(e=>e.docs).filter(d => docState(d.expiry).label !== "Valid").length;
 
   return (
     <div className={glassTheme ? "theme-glass-page" : undefined}>
@@ -9759,7 +9763,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
       ) : (<>
       {isAdmin && (
         <div className="agw-grid" style={{ gridTemplateColumns: "repeat(5,1fr)", marginBottom: 18 }}>
-          <div className="agw-card"><div className="kpi-label">Team members</div><div className="kpi-value disp">{state.employees.length}</div></div>
+          <div className="agw-card"><div className="kpi-label">Team members</div><div className="kpi-value disp">{liveEmployees.length}</div></div>
           <div className="agw-card"><div className="kpi-label">On leave today</div><div className="kpi-value disp">{onLeaveCount}</div></div>
           <div className="agw-card"><div className="kpi-label">On annual leave today</div><div className="kpi-value disp">{onVacationCount}</div></div>
           <div className="agw-card"><div className="kpi-label">Pending leave requests</div><div className="kpi-value disp">{pendingCount}</div></div>
@@ -9797,7 +9801,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
               <button className={`tab ${teamView==="table"?"active":""}`} onClick={()=>setTeamView("table")}>Table</button>
               <button className={`tab ${teamView==="card"?"active":""}`} onClick={()=>setTeamView("card")}>Card</button>
             </div>
-            <button className="btn btn-sm" onClick={()=>setAttendanceFor(state.employees[0]?.id)}><CalendarClock size={13}/> Mark attendance</button>
+            <button className="btn btn-sm" onClick={()=>setAttendanceFor(liveEmployees[0]?.id)}><CalendarClock size={13}/> Mark attendance</button>
             <div style={{ position:"relative", maxWidth: 260 }}>
               <Search size={15} style={{ position:"absolute", left:12, top:9, color:"var(--ink-soft)" }} />
               <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search team"
@@ -9884,7 +9888,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
 
       {docsFor && <StaffDocsModal employee={docsFor} dispatch={dispatch} onClose={()=>setDocsFor(null)} />}
       {leaveFor && <LeaveRequestModal employee={leaveFor} dispatch={dispatch} onClose={()=>setLeaveFor(null)} />}
-      {attendanceFor && <MarkAttendanceModal employees={state.employees} initialEmployeeId={attendanceFor} dispatch={dispatch} onClose={()=>setAttendanceFor(null)} />}
+      {attendanceFor && <MarkAttendanceModal employees={liveEmployees} initialEmployeeId={attendanceFor} dispatch={dispatch} onClose={()=>setAttendanceFor(null)} />}
       {punchFor && <PunchRequestModal employee={punchFor} state={state} dispatch={dispatch} onClose={()=>setPunchFor(null)} />}
       {editHrFor && <EditHrDetailsModal employee={editHrFor} dispatch={dispatch} onClose={()=>setEditHrFor(null)} />}
       {removeUserFor && (
@@ -10583,7 +10587,10 @@ function AttendanceGridPage({ state, dispatch }) {
   const totalDays = daysInMonthJs(year, mon);
   const days = Array.from({ length: totalDays }, (_, i) => i+1);
 
-  const rows = state.employees.map(e => {
+  // Same live-roster rule as the Team list: no resigned staff, no logins unticked from the
+  // Employee directory — see liveEmployees in HrPage.
+  const liveEmployees = state.employees.filter(emp => emp.active !== false && emp.listAsEmployee !== false);
+  const rows = liveEmployees.map(e => {
     const byDate = {};
     (e.attendance||[]).forEach(a => { byDate[a.date] = a.status; });
     const cells = days.map(d => {
@@ -10656,7 +10663,7 @@ function AttendanceGridPage({ state, dispatch }) {
       </div>
 
       {cellFor && (
-        <MarkAttendanceModal employees={state.employees} initialEmployeeId={cellFor.employeeId} lockEmployee date={cellFor.date} dispatch={dispatch} onClose={()=>setCellFor(null)} />
+        <MarkAttendanceModal employees={liveEmployees} initialEmployeeId={cellFor.employeeId} lockEmployee date={cellFor.date} dispatch={dispatch} onClose={()=>setCellFor(null)} />
       )}
     </div>
   );
@@ -11561,7 +11568,7 @@ function StaffDocsModal({ employee: e, dispatch, onClose }) {
 
 function UsersPage({ state, dispatch, role, glassTheme }) {
   const [tab, setTab] = useState("users");
-  const blank = { name:"", email:"", password:"", roles:["sales_exec"], dept:"Sales", initials:"", joinedDate: daysFromNow(0), dateOfBirth:"", designation:"", category:"Staff" };
+  const blank = { name:"", email:"", password:"", roles:["sales_exec"], dept:"Sales", initials:"", joinedDate: daysFromNow(0), dateOfBirth:"", designation:"", category:"Staff", listAsEmployee:true };
   const [showAdd, setShowAdd] = useState(false);
   const [editUser, setEditUser] = useState(null);
   const [removeUser, setRemoveUser] = useState(null);
@@ -11573,7 +11580,7 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
   const visibleUsers = state.employees.filter(e => [e.name, e.dept, e.designation, e.email].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const pg = usePagination(visibleUsers);
 
-  const openEdit = (e) => { setEditUser(e); setForm({ name:e.name, email:e.email||"", password:"", roles:e.roles, dept:e.dept, initials:e.initials, joinedDate: (e.joined||"").slice(0,10), dateOfBirth: (e.dateOfBirth||"").slice(0,10), designation:e.designation||"", category:e.category||"Staff" }); setSaveError(""); };
+  const openEdit = (e) => { setEditUser(e); setForm({ name:e.name, email:e.email||"", password:"", roles:e.roles, dept:e.dept, initials:e.initials, joinedDate: (e.joined||"").slice(0,10), dateOfBirth: (e.dateOfBirth||"").slice(0,10), designation:e.designation||"", category:e.category||"Staff", listAsEmployee: e.listAsEmployee !== false }); setSaveError(""); };
   const closeModal = () => { setShowAdd(false); setEditUser(null); setForm(blank); setSaveError(""); };
 
   // Not fire-and-forget: a rejected dispatch (e.g. "email already in use") used to be silently
@@ -11583,7 +11590,7 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
     setSaveError("");
     try {
       if (editUser) {
-        const payload = { name: form.name, email: form.email, roles: form.roles, dept: form.dept, initials: form.initials, joinedDate: form.joinedDate, dateOfBirth: form.dateOfBirth, designation: form.designation, category: form.category };
+        const payload = { name: form.name, email: form.email, roles: form.roles, dept: form.dept, initials: form.initials, joinedDate: form.joinedDate, dateOfBirth: form.dateOfBirth, designation: form.designation, category: form.category, listAsEmployee: form.listAsEmployee };
         await dispatch({type:"UPDATE_USER", id:editUser.id, payload});
         if (form.password) await dispatch({type:"RESET_USER_PASSWORD", id:editUser.id, password: form.password});
       } else {
@@ -11672,6 +11679,11 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
             </select>
             {form.category === "Management" && <div className="side-note" style={{marginTop:6}}>Management users don't show up as assignees for Job Cards, Tasks, or Lead Assignment.</div>}
           </div>
+          <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13, marginTop:4, marginBottom:10 }}>
+            <input type="checkbox" checked={form.listAsEmployee} onChange={e=>setForm({...form,listAsEmployee:e.target.checked})} />
+            List in HR's Employee directory
+          </label>
+          {!form.listAsEmployee && <div className="side-note" style={{marginTop:-6, marginBottom:10}}>Unticked: this login won't appear in HR's Team, Attendance, or Payroll lists — use this for accounts that aren't really staff (a vendor or system login). It can still sign in and hold roles as normal.</div>}
           <div className="row2">
             <div className="field"><label>Join date</label><input type="date" value={form.joinedDate} onChange={e=>setForm({...form,joinedDate:e.target.value})} /></div>
             <div className="field"><label>Date of birth</label><input type="date" value={form.dateOfBirth} onChange={e=>setForm({...form,dateOfBirth:e.target.value})} /></div>

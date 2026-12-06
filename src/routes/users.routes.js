@@ -30,13 +30,13 @@ router.use(requireAuth);
 // HR ("roles: all" in the nav) needs every authenticated user to see the roster — only
 // create/edit/delete of Users & Roles itself stays restricted to super_admin/admin below.
 router.get("/", async (req, res) => {
-  const rows = await query("SELECT id, name, email, roles, dept, initials, designation, category, photo_url, leave_balance, active, joined_date, date_of_birth, nationality, emp_code, qid_type, mobile_n, mobile_p, mobile_c, cloud_link FROM users ORDER BY name");
+  const rows = await query("SELECT id, name, email, roles, dept, initials, designation, category, photo_url, leave_balance, active, joined_date, date_of_birth, nationality, emp_code, qid_type, mobile_n, mobile_p, mobile_c, cloud_link, list_as_employee FROM users ORDER BY name");
   const docs = await query("SELECT * FROM staff_docs");
   res.json(rows.map((r) => ({ ...r, docs: docs.filter((d) => d.user_id === r.id) })));
 });
 
 router.post("/", requireRole(["super_admin", "admin"]), async (req, res) => {
-  const { name, email, password, roles, dept, initials, joinedDate, dateOfBirth, designation, category } = req.body;
+  const { name, email, password, roles, dept, initials, joinedDate, dateOfBirth, designation, category, listAsEmployee } = req.body;
   if (!name || !roles?.length) return res.status(400).json({ error: "Name and at least one role are required" });
 
   if (email) {
@@ -50,14 +50,14 @@ router.post("/", requireRole(["super_admin", "admin"]), async (req, res) => {
   // nothing was typed in, since that's the closest sensible guess for a brand-new user.
   const resolvedDesignation = designation?.trim() || roles.map((r) => ROLE_LABEL[r]).join(" + ");
   await query(
-    `INSERT INTO users (id, name, email, password_hash, roles, dept, initials, designation, category, joined_date, date_of_birth) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    [id, name, email || null, hash, JSON.stringify(roles), dept || null, initials || name.slice(0, 2).toUpperCase(), resolvedDesignation, category === "Management" ? "Management" : "Staff", joinedDate || today(), dateOfBirth || null]
+    `INSERT INTO users (id, name, email, password_hash, roles, dept, initials, designation, category, joined_date, date_of_birth, list_as_employee) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [id, name, email || null, hash, JSON.stringify(roles), dept || null, initials || name.slice(0, 2).toUpperCase(), resolvedDesignation, category === "Management" ? "Management" : "Staff", joinedDate || today(), dateOfBirth || null, listAsEmployee === false ? 0 : 1]
   );
   res.status(201).json({ id });
 });
 
 router.patch("/:id", requireRole(["super_admin", "admin"]), async (req, res) => {
-  const { name, email, roles, dept, initials, joinedDate, dateOfBirth, designation, category, nationality, empCode, qidType, mobileN, mobileP, mobileC } = req.body;
+  const { name, email, roles, dept, initials, joinedDate, dateOfBirth, designation, category, nationality, empCode, qidType, mobileN, mobileP, mobileC, listAsEmployee } = req.body;
   const fields = [];
   const params = [];
   if (name) { fields.push("name = ?"); params.push(name); }
@@ -81,6 +81,7 @@ router.patch("/:id", requireRole(["super_admin", "admin"]), async (req, res) => 
   if (mobileN !== undefined) { fields.push("mobile_n = ?"); params.push(mobileN?.trim() || null); }
   if (mobileP !== undefined) { fields.push("mobile_p = ?"); params.push(mobileP?.trim() || null); }
   if (mobileC !== undefined) { fields.push("mobile_c = ?"); params.push(mobileC?.trim() || null); }
+  if (listAsEmployee !== undefined) { fields.push("list_as_employee = ?"); params.push(listAsEmployee ? 1 : 0); }
   if (!fields.length) return res.status(400).json({ error: "Nothing to update" });
   params.push(req.params.id);
   await query(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`, params);

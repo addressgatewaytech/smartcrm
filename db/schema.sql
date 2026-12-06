@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS users (
   -- One Google Cloud (Drive) folder link per person — distinct from staff_docs.cloud_link, which
   -- is per individual document. Admin-tier and HR only (see PATCH /users/:id/cloud-link).
   cloud_link    VARCHAR(500),
+  -- Opt-out, not opt-in: defaults to 1 so every existing/new login account keeps showing up in
+  -- HR's Team/Attendance/Payroll lists exactly like before this column existed. Admin unticks it
+  -- per-account (Users & Roles) for logins that aren't really staff — a vendor/system account —
+  -- without needing to deactivate (which would also lock them out of signing in).
+  list_as_employee TINYINT(1) NOT NULL DEFAULT 1,
   created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 

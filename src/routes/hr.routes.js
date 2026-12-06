@@ -211,7 +211,7 @@ router.get("/salary", requireRole(["admin_like"]), async (req, res) => {
     `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, u.qid_type,
             s.basic_salary, s.hra, s.transport, s.food_allowance, s.other_allowance, s.updated_at
      FROM users u LEFT JOIN employee_salary s ON s.user_id = u.id
-     WHERE u.active = ? ORDER BY u.name`,
+     WHERE u.active = ? AND u.list_as_employee = 1 ORDER BY u.name`,
     [resigned ? 0 : 1]
   );
   res.json(rows);
@@ -237,7 +237,7 @@ async function monthlyPayroll(month) {
     `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, u.qid_type,
             s.basic_salary, s.hra, s.transport, s.food_allowance, s.other_allowance
      FROM users u LEFT JOIN employee_salary s ON s.user_id = u.id
-     WHERE u.active = 1 ORDER BY u.name`
+     WHERE u.active = 1 AND u.list_as_employee = 1 ORDER BY u.name`
   );
   const attendanceRows = await query("SELECT user_id, date, status FROM attendance WHERE date BETWEEN ? AND ?", [from, to]);
   const payroll = employees.map((e) => {
