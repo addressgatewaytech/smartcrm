@@ -9751,6 +9751,12 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
 
   return (
     <div className={glassTheme ? "theme-glass-page" : undefined}>
+      {viewCardFor ? (
+        // Same page-swap pattern as CustomersPage -> CustomerDetailModal: opening a profile
+        // replaces the list in place, never stacks a modal over whatever's already open.
+        <EmployeeDetailPage e={viewCardFor} state={state} dispatch={dispatch} isAdmin={isAdmin} isAdminLikeRole={isAdminLikeRole} userId={userId}
+          onBack={()=>setViewCardFor(null)} onRemoved={()=>setViewCardFor(null)} />
+      ) : (<>
       {isAdmin && (
         <div className="agw-grid" style={{ gridTemplateColumns: "repeat(5,1fr)", marginBottom: 18 }}>
           <div className="agw-card"><div className="kpi-label">Team members</div><div className="kpi-value disp">{state.employees.length}</div></div>
@@ -9807,9 +9813,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
       )}
 
       {tab === "me" && me && (
-        <div style={{ maxWidth: 420 }}>
-          <EmployeeHrCard e={me} state={state} dispatch={dispatch} isAdmin={isAdmin} userId={userId} onOpenDocs={()=>setDocsFor(me)} onOpenLeave={()=>setLeaveFor(me)} onMarkAttendance={()=>setAttendanceFor(me.id)} onRequestPunch={()=>setPunchFor(me)} />
-        </div>
+        <EmployeeDetailPage e={me} state={state} dispatch={dispatch} isAdmin={isAdmin} isAdminLikeRole={isAdminLikeRole} userId={userId} />
       )}
 
       {tab === "team" && teamView === "table" && (
@@ -9860,7 +9864,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
           {pg.pageRows.map(e => (
             <EmployeeHrCard key={e.id} e={e} state={state} dispatch={dispatch} isAdmin={isAdmin} userId={userId}
               onOpenDocs={()=>setDocsFor(e)} onOpenLeave={()=>setLeaveFor(e)} onMarkAttendance={()=>setAttendanceFor(e.id)} onRequestPunch={()=>setPunchFor(e)}
-              onEditHr={isAdmin ? ()=>setEditHrFor(e) : null} onRemoveUser={isAdmin && e.id!==userId ? ()=>setRemoveUserFor(e) : null} />
+              onEditHr={isAdmin ? ()=>setEditHrFor(e) : null} onRemoveUser={isAdmin && e.id!==userId ? ()=>setRemoveUserFor(e) : null} onViewProfile={()=>setViewCardFor(e)} />
           ))}
           {filtered.length === 0 && <Empty icon={Search} text="No team members match that search." />}
         </div>
@@ -9882,13 +9886,6 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
       {leaveFor && <LeaveRequestModal employee={leaveFor} dispatch={dispatch} onClose={()=>setLeaveFor(null)} />}
       {attendanceFor && <MarkAttendanceModal employees={state.employees} initialEmployeeId={attendanceFor} dispatch={dispatch} onClose={()=>setAttendanceFor(null)} />}
       {punchFor && <PunchRequestModal employee={punchFor} state={state} dispatch={dispatch} onClose={()=>setPunchFor(null)} />}
-      {viewCardFor && (
-        <Modal title={viewCardFor.name} sub={viewCardFor.designation || "HR card"} onClose={()=>setViewCardFor(null)} width={420}>
-          <EmployeeHrCard e={viewCardFor} state={state} dispatch={dispatch} isAdmin={isAdmin} userId={userId}
-            onOpenDocs={()=>setDocsFor(viewCardFor)} onOpenLeave={()=>setLeaveFor(viewCardFor)} onMarkAttendance={()=>setAttendanceFor(viewCardFor.id)} onRequestPunch={()=>setPunchFor(viewCardFor)}
-            onEditHr={isAdmin ? ()=>setEditHrFor(viewCardFor) : null} onRemoveUser={isAdmin && viewCardFor.id!==userId ? ()=>setRemoveUserFor(viewCardFor) : null} />
-        </Modal>
-      )}
       {editHrFor && <EditHrDetailsModal employee={editHrFor} dispatch={dispatch} onClose={()=>setEditHrFor(null)} />}
       {removeUserFor && (
         <ConfirmModal title={`Remove ${removeUserFor.name}?`}
@@ -9896,6 +9893,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
           onConfirm={()=>{ dispatch({type:"DELETE_USER", id:removeUserFor.id}); setRemoveUserFor(null); setViewCardFor(null); }}
           onClose={()=>setRemoveUserFor(null)} />
       )}
+      </>)}
     </div>
   );
 }
@@ -10836,7 +10834,281 @@ function ResignedEmployeesPage() {
   );
 }
 
-function EmployeeHrCard({ e, state, dispatch, isAdmin, userId, onOpenDocs, onOpenLeave, onMarkAttendance, onRequestPunch, onEditHr, onRemoveUser }) {
+// Full employee profile page — same page-swap pattern as CustomerDetailModal (tabbed, full-width,
+// own "Back" button), consolidating what used to be scattered across the small EmployeeHrCard
+// card, EditHrDetailsModal, StaffDocsModal and the Leave/Punch tabs into one place for one person.
+// onBack omitted (e.g. from the "me" tab) means this is a self-view, not opened from a list.
+function EmployeeDetailPage({ e, state, dispatch, isAdmin, isAdminLikeRole, userId, onBack, onRemoved }) {
+  const [profileTab, setProfileTab] = useState("overview");
+  const [docsFor, setDocsFor] = useState(false);
+  const [leaveFor, setLeaveFor] = useState(false);
+  const [punchFor, setPunchFor] = useState(false);
+  const [editHrFor, setEditHrFor] = useState(false);
+  const [markAttFor, setMarkAttFor] = useState(null); // date string, or null
+  const [salaryModalFor, setSalaryModalFor] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const confirm = useConfirm();
+
+  const [salary, setSalary] = useState(null);
+  const [salaryLoading, setSalaryLoading] = useState(false);
+  useEffect(() => {
+    if (profileTab !== "salary" || !isAdminLikeRole) return;
+    let cancelled = false;
+    setSalaryLoading(true);
+    api.hr.salaries(e.active === false ? "resigned" : undefined).then(rows => {
+      if (cancelled) return;
+      const row = (rows || []).find(r => r.user_id === e.id);
+      setSalary(row ? { userId: e.id, name: e.name, basicSalary: Number(row.basic_salary||0), hra: Number(row.hra||0),
+        transport: Number(row.transport||0), foodAllowance: Number(row.food_allowance||0), otherAllowance: Number(row.other_allowance||0) }
+        : { userId: e.id, name: e.name, basicSalary: 0, hra: 0, transport: 0, foodAllowance: 0, otherAllowance: 0 });
+    }).finally(() => { if (!cancelled) setSalaryLoading(false); });
+    return () => { cancelled = true; };
+  }, [profileTab, isAdminLikeRole, e.id]);
+
+  const today = daysFromNow(0);
+  const onLeaveNow = state.leaveRequests.some(r => r.employeeId === e.id && r.status === "Approved" && r.startDate <= today && r.endDate >= today);
+  const todayStatus = onLeaveNow ? "Leave" : (e.attendance.find(a => a.date === today)?.status || "Present");
+  const flagged = e.docs.filter(d => docState(d.expiry).label !== "Valid");
+  const incentive = (state.incentiveLines || []).filter(l => l.salesperson_id === e.id && l.status === "paid").reduce((a, l) => a + Number(l.final_amount), 0);
+  const canRemove = isAdmin && e.id !== userId;
+
+  const { period, setPeriod, customFrom, setCustomFrom, customTo, setCustomTo, range } = usePeriod("month");
+  const attInPeriod = (e.attendance||[]).filter(a => inRange(a.date, range)).sort((a,b) => b.date.localeCompare(a.date));
+  const attCount = (s) => attInPeriod.filter(a=>a.status===s).length;
+
+  const myLeave = state.leaveRequests.filter(r => r.employeeId === e.id).sort((a,b) => (b.requestedAt||"").localeCompare(a.requestedAt||""));
+  const myPunch = state.punchRequests.filter(r => r.employeeId === e.id).sort((a,b) => (b.requestedAt||"").localeCompare(a.requestedAt||""));
+
+  const removeEmployee = async () => {
+    if (!await confirm({ title:`Remove ${e.name}?`, body:"This permanently deletes the user account. Consider Deactivate (in Users & Roles) instead if you might need this account again.", confirmLabel:"Remove" })) return;
+    setRemoving(true);
+    try { await dispatch({ type:"DELETE_USER", id:e.id }); onRemoved?.(); }
+    finally { setRemoving(false); }
+  };
+
+  return (
+    <div>
+      <div style={{ marginBottom: 16 }}>
+        {onBack && <button type="button" className="btn btn-sm btn-ghost" onClick={onBack} style={{ paddingLeft:4, marginBottom:8 }}><ChevronLeft size={14}/> Back to team</button>}
+        <div style={{ display:"flex", alignItems:"center", gap:14 }}>
+          {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{ width:52, height:52, borderRadius:"50%", objectFit:"cover" }} /> : <div className="avatar" style={{ width:52, height:52, fontSize:18 }}>{e.initials}</div>}
+          <div>
+            <h2 style={{ margin:0, fontSize:19 }}>{e.name}{e.empCode && <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", marginLeft:8 }}>{e.empCode}</span>}</h2>
+            <p className="modal-sub" style={{ marginTop:4, marginBottom:0 }}>{e.designation || "—"} · {e.dept}</p>
+          </div>
+          <div style={{ marginLeft:"auto", display:"flex", flexDirection:"column", alignItems:"flex-end", gap:6 }}>
+            <div style={{ display:"flex", gap:6 }}>
+              {e.active===false ? <Stamp tone="neutral">Deactivated</Stamp> : <Stamp tone="success">Active</Stamp>}
+              <Stamp tone={attendanceTone(todayStatus)}>{todayStatus}</Stamp>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:10 }}>
+        <div className="tabbar" style={{ marginBottom:0, borderBottom:"none" }}>
+          <button className={`tab ${profileTab==="overview"?"active":""}`} onClick={()=>setProfileTab("overview")}>Overview</button>
+          <button className={`tab ${profileTab==="attendance"?"active":""}`} onClick={()=>setProfileTab("attendance")}>Attendance</button>
+          <button className={`tab ${profileTab==="leave"?"active":""}`} onClick={()=>setProfileTab("leave")}>Leave requests</button>
+          <button className={`tab ${profileTab==="punch"?"active":""}`} onClick={()=>setProfileTab("punch")}>Punch requests</button>
+          {isAdminLikeRole && <button className={`tab ${profileTab==="salary"?"active":""}`} onClick={()=>setProfileTab("salary")}>Salary</button>}
+        </div>
+        <div style={{ display:"flex", gap:8 }}>
+          <button className="btn btn-sm" onClick={()=>setDocsFor(true)}>
+            Documents ({e.docs.length}{flagged.length>0 && <span style={{color:"var(--warning)"}}> · {flagged.length} flagged</span>})
+          </button>
+          <button className="btn btn-sm" onClick={()=>setLeaveFor(true)}>Request leave</button>
+          <button className="btn btn-sm" onClick={()=>setPunchFor(true)}>Missing punch?</button>
+          {isAdmin && <button className="btn btn-sm" onClick={()=>setEditHrFor(true)}><Pencil size={13}/> Edit HR details</button>}
+          {canRemove && <button className="btn btn-sm" style={{ color:"var(--danger)" }} disabled={removing} onClick={removeEmployee}><Trash2 size={13}/> Remove</button>}
+        </div>
+      </div>
+      <div style={{ borderBottom:"1px solid var(--hair)", marginBottom:18 }} />
+
+      {docsFor && <StaffDocsModal employee={e} dispatch={dispatch} onClose={()=>setDocsFor(false)} />}
+      {leaveFor && <LeaveRequestModal employee={e} dispatch={dispatch} onClose={()=>setLeaveFor(false)} />}
+      {punchFor && <PunchRequestModal employee={e} state={state} dispatch={dispatch} onClose={()=>setPunchFor(false)} />}
+      {editHrFor && <EditHrDetailsModal employee={e} dispatch={dispatch} onClose={()=>setEditHrFor(false)} />}
+      {markAttFor && <MarkAttendanceModal employees={[e]} initialEmployeeId={e.id} lockEmployee date={markAttFor} dispatch={dispatch} onClose={()=>setMarkAttFor(null)} />}
+      {salaryModalFor && <SalaryModal row={salaryModalFor} onClose={()=>setSalaryModalFor(null)} onSaved={async ()=>{ setSalaryModalFor(null); setSalary(s=>({...s, ...salaryModalFor})); }} />}
+
+      {profileTab === "overview" && (
+        <div style={{ maxWidth: 640 }}>
+          <div className="row2">
+            {e.roles.some(isSalesRole) && (
+              <div className="agw-card">
+                <div className="kpi-label">Incentive paid out</div>
+                <div className="disp" style={{ fontSize:17, color:"var(--gold)" }}>{money(incentive)}</div>
+              </div>
+            )}
+            <div className="agw-card">
+              <div className="kpi-label">Leave balance</div>
+              <div className="disp" style={{ fontSize:17 }}>{e.leaveBalance ?? 21} days</div>
+            </div>
+          </div>
+          <div className="row2" style={{ marginTop:8 }}>
+            <div className="agw-card"><div className="kpi-label">Join date</div><div style={{ fontSize:13.5, fontWeight:500, marginTop:2 }}>{e.joined ? fmtDate(e.joined) : "—"}</div></div>
+            <div className="agw-card"><div className="kpi-label">Date of birth</div><div style={{ fontSize:13.5, fontWeight:500, marginTop:2 }}>{e.dateOfBirth ? fmtDate(e.dateOfBirth) : "—"}</div></div>
+          </div>
+          <div className="row2" style={{ marginTop:8 }}>
+            <div className="agw-card"><div className="kpi-label">Nationality</div><div style={{ fontSize:13.5, fontWeight:500, marginTop:2 }}>{e.nationality || "—"}</div></div>
+            <div className="agw-card"><div className="kpi-label">QID type / sponsor</div><div style={{ fontSize:13.5, fontWeight:500, marginTop:2 }}>{e.qidType || "—"}</div></div>
+          </div>
+          {(e.mobileN || e.mobileP || e.mobileC) && (
+            <div className="agw-card" style={{ marginTop:8 }}>
+              <div className="kpi-label">Mobile numbers</div>
+              <div style={{ fontSize:12.5, marginTop:4, display:"flex", gap:14, flexWrap:"wrap" }}>
+                {e.mobileN && <span>N: <span className="mono">{e.mobileN}</span></span>}
+                {e.mobileP && <span>P: <span className="mono">{e.mobileP}</span></span>}
+                {e.mobileC && <span>C: <span className="mono">{e.mobileC}</span></span>}
+              </div>
+            </div>
+          )}
+          {(() => {
+            const passportDoc = e.docs.find(d => d.type === "Passport");
+            const qidDoc = e.docs.find(d => d.type === "QID");
+            const visaDoc = e.docs.find(d => d.type === "Visa");
+            if (!passportDoc && !qidDoc && !visaDoc) return null;
+            const row = (label, doc) => doc && (
+              <div className="agw-card">
+                <div className="kpi-label">{label}</div>
+                <div style={{ fontSize:13.5, fontWeight:500, marginTop:2 }}>{doc.number || "—"}</div>
+                {doc.expiry && (
+                  <div style={{ fontSize:11, marginTop:2, display:"flex", alignItems:"center", gap:5 }}>
+                    <span style={{ color:"var(--ink-soft)" }}>Exp {fmtDate(doc.expiry)}</span>
+                    <Stamp tone={docState(doc.expiry).cls.replace("stamp-","")}>{docState(doc.expiry).label}</Stamp>
+                  </div>
+                )}
+              </div>
+            );
+            return (
+              <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:8 }}>
+                {(passportDoc || qidDoc) && <div className="row2">{row("Passport", passportDoc)}{row("QID", qidDoc)}</div>}
+                {visaDoc && row("Visa", visaDoc)}
+              </div>
+            );
+          })()}
+          <div className="agw-card" style={{ marginTop:8, display:"flex", alignItems:"center", gap:8 }}>
+            <div className="kpi-label" style={{ flexShrink:0 }}>Google Cloud</div>
+            {isAdmin ? (
+              <CloudLinkButton url={e.cloudLink} onSave={(url)=>dispatch({type:"SET_USER_CLOUD_LINK", employeeId:e.id, url})} />
+            ) : e.cloudLink ? (
+              <a href={e.cloudLink} target="_blank" rel="noreferrer" className="pill" style={{ display:"inline-flex", alignItems:"center", gap:4, color:"var(--info)", textDecoration:"none" }}><Link2 size={11}/> Cloud file</a>
+            ) : <span style={{ fontSize:12, color:"var(--ink-soft)" }}>—</span>}
+          </div>
+        </div>
+      )}
+
+      {profileTab === "attendance" && (
+        <div>
+          <div style={{ marginBottom:16 }}><PeriodFilter period={period} setPeriod={setPeriod} customFrom={customFrom} setCustomFrom={setCustomFrom} customTo={customTo} setCustomTo={setCustomTo} /></div>
+          <ReportKpis items={[
+            { label:"Present", value: attCount("Present") },
+            { label:"Sick leave", value: attCount("Sick Leave") },
+            { label:"Annual leave", value: attCount("Annual Leave") },
+            { label:"Lay off", value: attCount("Lay Off") },
+            { label:"Half day", value: attCount("Half Day") },
+            { label:"Absent", value: attCount("Absent") },
+          ]} />
+          <div className="agw-card" style={{ padding:0 }}>
+            <table className="agw-table">
+              <thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th>{isAdmin && <th></th>}</tr></thead>
+              <tbody>
+                {attInPeriod.map(a => (
+                  <tr key={a.date}>
+                    <td className="mono" style={{fontSize:12}}>{fmtDate(a.date)}</td>
+                    <td><Stamp tone={attendanceTone(a.status)}>{a.status}</Stamp></td>
+                    <td className="mono" style={{fontSize:12}}>{a.inTime || "—"}</td>
+                    <td className="mono" style={{fontSize:12}}>{a.outTime || "—"}</td>
+                    {isAdmin && <td><button className="btn btn-sm btn-ghost" onClick={()=>setMarkAttFor(a.date)}>Edit</button></td>}
+                  </tr>
+                ))}
+                {attInPeriod.length === 0 && <tr><td colSpan={isAdmin?5:4} style={{color:"var(--ink-soft)"}}>No attendance marked in this period.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {profileTab === "leave" && (
+        <div className="agw-card" style={{ padding:0 }}>
+          <table className="agw-table">
+            <thead><tr><th>Type</th><th>Dates</th><th>Reason</th><th>Status</th>{isAdmin && <th></th>}</tr></thead>
+            <tbody>
+              {myLeave.map(r => (
+                <tr key={r.id}>
+                  <td><span className="pill">{r.type}</span></td>
+                  <td className="mono" style={{fontSize:12}}>{fmtDate(r.startDate)} – {fmtDate(r.endDate)}</td>
+                  <td style={{ fontSize:12.5, color:"var(--ink-soft)", maxWidth:200 }}>{r.reason || "—"}</td>
+                  <td><Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp></td>
+                  {isAdmin && <td style={{ display:"flex", gap:6 }}>
+                    {r.status === "Pending" && <>
+                      <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Approved", decidedBy:"HR"})}>Approve</button>
+                      <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Rejected", decidedBy:"HR"})}>Reject</button>
+                    </>}
+                  </td>}
+                </tr>
+              ))}
+              {myLeave.length === 0 && <tr><td colSpan={isAdmin?5:4} style={{color:"var(--ink-soft)"}}>No leave requests yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {profileTab === "punch" && (
+        <div className="agw-card" style={{ padding:0 }}>
+          <table className="agw-table">
+            <thead><tr><th>Date</th><th>In</th><th>Out</th><th>Reason</th><th>Status</th>{isAdmin && <th></th>}</tr></thead>
+            <tbody>
+              {myPunch.map(r => (
+                <tr key={r.id}>
+                  <td className="mono" style={{fontSize:12}}>{fmtDate(r.date)}</td>
+                  <td className="mono" style={{fontSize:12}}>{r.inTime || "—"}</td>
+                  <td className="mono" style={{fontSize:12}}>{r.outTime || "—"}</td>
+                  <td style={{ fontSize:12.5, color:"var(--ink-soft)", maxWidth:200 }}>{r.reason || "—"}</td>
+                  <td><Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp></td>
+                  {isAdmin && <td style={{ display:"flex", gap:6 }}>
+                    {r.status === "Pending" && <>
+                      <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Approved"})}>Approve</button>
+                      <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Rejected"})}>Reject</button>
+                    </>}
+                  </td>}
+                </tr>
+              ))}
+              {myPunch.length === 0 && <tr><td colSpan={isAdmin?6:5} style={{color:"var(--ink-soft)"}}>No punch requests yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {profileTab === "salary" && isAdminLikeRole && (
+        <div style={{ maxWidth: 480 }}>
+          {salaryLoading || !salary ? <Empty icon={RefreshCw} text="Loading salary…" /> : (
+            <div className="agw-card">
+              <div className="row2">
+                <div><div className="kpi-label">Basic salary</div><div style={{ fontSize:14, fontWeight:500 }}>{money(salary.basicSalary)}</div></div>
+                <div><div className="kpi-label">HRA</div><div style={{ fontSize:14, fontWeight:500 }}>{money(salary.hra)}</div></div>
+              </div>
+              <div className="row2" style={{ marginTop:8 }}>
+                <div><div className="kpi-label">Transport</div><div style={{ fontSize:14, fontWeight:500 }}>{money(salary.transport)}</div></div>
+                <div><div className="kpi-label">Food allowance</div><div style={{ fontSize:14, fontWeight:500 }}>{money(salary.foodAllowance)}</div></div>
+              </div>
+              <div style={{ marginTop:8 }}><div className="kpi-label">Other allowance</div><div style={{ fontSize:14, fontWeight:500 }}>{money(salary.otherAllowance)}</div></div>
+              <div className="side-note" style={{ marginTop:10 }}>Gross full pay: <strong>{money(salary.basicSalary+salary.hra+salary.transport+salary.foodAllowance+salary.otherAllowance)}</strong></div>
+              {e.active === false ? (
+                <div className="side-note" style={{ marginTop:12 }}>Deactivated — read-only. See the Resigned tab in HR.</div>
+              ) : (
+                <button className="btn btn-sm btn-primary" style={{ marginTop:12 }} onClick={()=>setSalaryModalFor(salary)}>Edit salary</button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmployeeHrCard({ e, state, dispatch, isAdmin, userId, onOpenDocs, onOpenLeave, onMarkAttendance, onRequestPunch, onEditHr, onRemoveUser, onViewProfile }) {
   const today = daysFromNow(0);
   const todayEntry = e.attendance.find(a => a.date === today);
   const todayStatus = todayEntry?.status || "Present";
@@ -10997,6 +11269,7 @@ function EmployeeHrCard({ e, state, dispatch, isAdmin, userId, onOpenDocs, onOpe
         <button className="btn btn-sm" style={{ flex:1 }} onClick={onOpenLeave}>Request leave</button>
         <button className="btn btn-sm" style={{ flex:1 }} onClick={onRequestPunch}>Missing punch?</button>
       </div>
+      {onViewProfile && <button className="btn btn-sm btn-primary" style={{ width:"100%", marginTop:8 }} onClick={onViewProfile}>View full profile</button>}
     </div>
   );
 }
