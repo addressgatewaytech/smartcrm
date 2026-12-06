@@ -371,7 +371,7 @@ export const api = {
     decidePunch: (id, status) => post(`/hr/punch-requests/${id}/decide`, { status }),
     removePunch: (id) => del(`/hr/punch-requests/${id}`),
     // Admin-only — see src/routes/hr.routes.js (deliberately not isHrAdmin).
-    salaries: () => get("/hr/salary"),
+    salaries: (status) => get(`/hr/salary${status ? `?status=${status}` : ""}`),
     updateSalary: (userId, payload) => patch(`/hr/salary/${userId}`, payload),
     payroll: (month) => get(`/hr/payroll?month=${month}`),
     // Same fetch-blob pattern as quotations.downloadPdf, since a plain <a href> can't send Bearer auth.

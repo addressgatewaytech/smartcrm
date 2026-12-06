@@ -9767,6 +9767,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
           {isAdmin && <button className={`tab ${tab==="team"?"active":""}`} onClick={()=>setTab("team")}>Team</button>}
           {isAdmin && <button className={`tab ${tab==="attendance"?"active":""}`} onClick={()=>setTab("attendance")}>Attendance</button>}
           {isAdminLikeRole && <button className={`tab ${tab==="payroll"?"active":""}`} onClick={()=>setTab("payroll")}>Payroll</button>}
+          {isAdminLikeRole && <button className={`tab ${tab==="resigned"?"active":""}`} onClick={()=>setTab("resigned")}>Resigned</button>}
           <button className={`tab ${tab==="leave"?"active":""}`} onClick={()=>setTab("leave")}>
             {isAdmin ? "Leave requests" : "My leave requests"}
             {(isAdmin ? pendingCount : myPendingCount) > 0 && <span className="agw-nav-badge" style={{marginLeft:6}}>{isAdmin ? pendingCount : myPendingCount}</span>}
@@ -9874,6 +9875,8 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
       {tab === "attendance" && isAdmin && <AttendanceGridPage state={state} dispatch={dispatch} />}
 
       {tab === "payroll" && isAdminLikeRole && <PayrollPage state={state} />}
+
+      {tab === "resigned" && isAdminLikeRole && <ResignedEmployeesPage />}
 
       {docsFor && <StaffDocsModal employee={docsFor} dispatch={dispatch} onClose={()=>setDocsFor(null)} />}
       {leaveFor && <LeaveRequestModal employee={leaveFor} dispatch={dispatch} onClose={()=>setLeaveFor(null)} />}
@@ -10777,6 +10780,59 @@ function SalaryModal({ row, onClose, onSaved }) {
         <button className="btn btn-primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save changes"}</button>
       </div>
     </Modal>
+  );
+}
+
+// Admin-only, read-only — deactivated employees' last-known salary structure, kept separate from
+// the live Payroll tab since they're no longer accruing attendance and have no current month to
+// calculate. Reference/audit only: no editing, no payroll calc, no Excel export here.
+function ResignedEmployeesPage() {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setError("");
+    api.hr.salaries("resigned").then(data => { if (!cancelled) setRows(Array.isArray(data) ? data : []); })
+      .catch(err => { if (!cancelled) setError(err instanceof ApiError ? err.message : "Couldn't load resigned employees"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  return (
+    <div>
+      <div className="side-note" style={{ marginBottom: 14 }}>
+        Deactivated employees' last-known salary structure — read-only, for reference. They don't appear in the monthly Payroll report.
+      </div>
+      {error && <div className="side-note" style={{ color:"var(--danger)" }}><AlertTriangle size={13} style={{verticalAlign:-2,marginRight:4}}/>{error}</div>}
+      <div className="agw-card" style={{ padding:0, overflowX:"auto" }}>
+        {loading ? <Empty icon={RefreshCw} text="Loading…" /> : rows.length === 0 ? <Empty icon={Users} text="No resigned employees found." /> : (
+        <table className="agw-table" style={{ minWidth: 860 }}>
+          <thead><tr><th>Employee</th><th>Staff File #</th><th>Job title</th><th>Basic</th><th>HRA</th><th>Transport</th><th>Food</th><th>Other</th><th>Gross full pay</th><th>Last updated</th></tr></thead>
+          <tbody>
+            {rows.map(r => {
+              const gross = Number(r.basic_salary||0) + Number(r.hra||0) + Number(r.transport||0) + Number(r.food_allowance||0) + Number(r.other_allowance||0);
+              return (
+                <tr key={r.user_id}>
+                  <td>{r.name}</td>
+                  <td className="mono" style={{fontSize:12}}>{r.emp_code || "—"}</td>
+                  <td style={{fontSize:12.5}}>{r.designation || "—"}</td>
+                  <td className="mono">{money(r.basic_salary)}</td>
+                  <td className="mono">{money(r.hra)}</td>
+                  <td className="mono">{money(r.transport)}</td>
+                  <td className="mono">{money(r.food_allowance)}</td>
+                  <td className="mono">{money(r.other_allowance)}</td>
+                  <td className="mono" style={{fontWeight:600}}>{money(gross)}</td>
+                  <td className="mono" style={{fontSize:12}}>{r.updated_at ? fmtDate(r.updated_at) : "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        )}
+      </div>
+    </div>
   );
 }
 

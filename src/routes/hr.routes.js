@@ -203,12 +203,16 @@ router.delete("/punch-requests/:id", async (req, res) => {
 // --- Employee salary & monthly payroll ------------------------------------------------------
 // Deliberately admin_like only, NOT isHrAdmin — salary is more sensitive than the attendance/leave
 // data HR normally handles in this router, so the "hr" role gets no access here at all.
+// ?status=resigned lists deactivated employees' last-known salary structure instead of active
+// staff's — read-only reference for payroll history, not wired to editing or monthly calc.
 router.get("/salary", requireRole(["admin_like"]), async (req, res) => {
+  const resigned = req.query.status === "resigned";
   const rows = await query(
     `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, u.qid_type,
             s.basic_salary, s.hra, s.transport, s.food_allowance, s.other_allowance, s.updated_at
      FROM users u LEFT JOIN employee_salary s ON s.user_id = u.id
-     WHERE u.active = 1 ORDER BY u.name`
+     WHERE u.active = ? ORDER BY u.name`,
+    [resigned ? 0 : 1]
   );
   res.json(rows);
 });
