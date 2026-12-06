@@ -5,6 +5,8 @@ const { requireRole, isAdminLike } = require("../middleware/roles");
 const { nextId, today } = require("../utils/helpers");
 const { requireRoleOrApprovalTypeDesignation, approverAudience } = require("../utils/designationApproval");
 const { toQatarTime, OFFICE_START_HOUR, OFFICE_END_HOUR } = require("../utils/officeHours");
+const { calcPayroll } = require("../utils/payrollCalc");
+const { buildPayrollWorkbook } = require("../utils/payrollExcel");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -196,6 +198,71 @@ router.delete("/punch-requests/:id", async (req, res) => {
   if (!isAdmin && (r.user_id !== req.user.id || r.status !== "Pending")) return res.status(403).json({ error: "Not allowed" });
   await query("DELETE FROM punch_requests WHERE id = ?", [req.params.id]);
   res.json({ ok: true });
+});
+
+// --- Employee salary & monthly payroll ------------------------------------------------------
+// Deliberately admin_like only, NOT isHrAdmin — salary is more sensitive than the attendance/leave
+// data HR normally handles in this router, so the "hr" role gets no access here at all.
+router.get("/salary", requireRole(["admin_like"]), async (req, res) => {
+  const rows = await query(
+    `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, u.qid_type,
+            s.basic_salary, s.hra, s.transport, s.food_allowance, s.other_allowance, s.updated_at
+     FROM users u LEFT JOIN employee_salary s ON s.user_id = u.id
+     WHERE u.active = 1 ORDER BY u.name`
+  );
+  res.json(rows);
+});
+
+router.patch("/salary/:userId", requireRole(["admin_like"]), async (req, res) => {
+  const { basicSalary, hra, transport, foodAllowance, otherAllowance } = req.body;
+  await query(
+    `INSERT INTO employee_salary (user_id, basic_salary, hra, transport, food_allowance, other_allowance, updated_by)
+     VALUES (?,?,?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE basic_salary=VALUES(basic_salary), hra=VALUES(hra), transport=VALUES(transport),
+       food_allowance=VALUES(food_allowance), other_allowance=VALUES(other_allowance), updated_by=VALUES(updated_by)`,
+    [req.params.userId, basicSalary || 0, hra || 0, transport || 0, foodAllowance || 0, otherAllowance || 0, req.user.id]
+  );
+  res.json({ ok: true });
+});
+
+async function monthlyPayroll(month) {
+  const [year, mon] = month.split("-").map(Number);
+  const from = `${month}-01`;
+  const to = `${month}-${String(new Date(year, mon, 0).getDate()).padStart(2, "0")}`;
+  const employees = await query(
+    `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, u.qid_type,
+            s.basic_salary, s.hra, s.transport, s.food_allowance, s.other_allowance
+     FROM users u LEFT JOIN employee_salary s ON s.user_id = u.id
+     WHERE u.active = 1 ORDER BY u.name`
+  );
+  const attendanceRows = await query("SELECT user_id, date, status FROM attendance WHERE date BETWEEN ? AND ?", [from, to]);
+  const payroll = employees.map((e) => {
+    const basicSalary = Number(e.basic_salary || 0), hra = Number(e.hra || 0), transport = Number(e.transport || 0),
+      foodAllowance = Number(e.food_allowance || 0), otherAllowance = Number(e.other_allowance || 0);
+    const grossFullPay = basicSalary + hra + transport + foodAllowance + otherAllowance;
+    const ownRows = attendanceRows.filter((a) => a.user_id === e.user_id);
+    const calc = calcPayroll({ grossFullPay, year, month: mon, attendanceRows: ownRows });
+    return {
+      userId: e.user_id, name: e.name, empCode: e.emp_code, designation: e.designation, sponsor: e.qid_type,
+      basicSalary, hra, transport, foodAllowance, otherAllowance, grossFullPay, ...calc,
+    };
+  });
+  return { payroll, attendanceRows };
+}
+
+router.get("/payroll", requireRole(["admin_like"]), async (req, res) => {
+  const month = req.query.month || today().slice(0, 7);
+  const { payroll } = await monthlyPayroll(month);
+  res.json(payroll);
+});
+
+router.get("/payroll/excel", requireRole(["admin_like"]), async (req, res) => {
+  const month = req.query.month || today().slice(0, 7);
+  const { payroll, attendanceRows } = await monthlyPayroll(month);
+  const buffer = buildPayrollWorkbook(month, payroll, attendanceRows);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="Payroll-${month}.xlsx"`);
+  res.send(buffer);
 });
 
 module.exports = router;

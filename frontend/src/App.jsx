@@ -9702,11 +9702,20 @@ function QuotationIncentivePanel({ quotationId }) {
 /* HR                                                                       */
 /* ---------------------------------------------------------------------- */
 
-const ATTENDANCE_STATUSES = ["Present","Absent","Half Day","Leave","Vacation"];
-const attendanceTone = (status) => status === "Present" ? "success" : status === "Absent" ? "danger" : status === "Half Day" ? "warning" : status === "Leave" ? "info" : status === "Vacation" ? "gold" : "neutral";
+// Matches the company's monthly payroll-attendance sheet. "Friday" isn't in this list — it's
+// never stored as an attendance row, only derived from the date wherever the grid is shown.
+const ATTENDANCE_STATUSES = ["Present","Sick Leave","Annual Leave","Lay Off","Half Day","Absent"];
+const ATTENDANCE_CODE = { Present:"P", "Sick Leave":"SL", "Annual Leave":"A.Leave", "Lay Off":"Lay Off", "Half Day":"HF", Absent:"A", Friday:"F" };
+// "Leave" here (as opposed to "Sick Leave"/"Annual Leave") isn't an attendance status at all — it's
+// the display-only override label used where an approved leave_requests row takes priority over
+// whatever's marked in attendance for today (see onLeaveToday call sites).
+const attendanceTone = (status) => status === "Present" ? "success" : status === "Absent" ? "danger" : status === "Half Day" ? "warning" : status === "Sick Leave" ? "info" : status === "Annual Leave" ? "gold" : status === "Lay Off" ? "neutral" : status === "Leave" ? "info" : "neutral";
 
 function HrPage({ state, dispatch, role, userId, glassTheme }) {
   const isAdmin = ADMIN_LIKE.includes(role) || role === "hr";
+  // Salary/payroll is admin_like only — deliberately excludes "hr", unlike isAdmin above. See
+  // src/routes/hr.routes.js's /salary and /payroll routes, gated the same way server-side.
+  const isAdminLikeRole = ADMIN_LIKE.includes(role);
   const [tab, setTab] = useState(isAdmin ? "team" : "me");
   const [teamView, setTeamView] = useState("table");
   const [teamCategory, setTeamCategory] = useState("All");
@@ -9723,7 +9732,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
   const today = daysFromNow(0);
   const onLeaveToday = (e) => state.leaveRequests.some(r => r.employeeId === e.id && r.status === "Approved" && r.startDate <= today && r.endDate >= today);
   const todayStatusOf = (e) => e.attendance.find(a => a.date === today)?.status || "Present";
-  const onVacationToday = (e) => !onLeaveToday(e) && todayStatusOf(e) === "Vacation";
+  const onVacationToday = (e) => !onLeaveToday(e) && todayStatusOf(e) === "Annual Leave";
 
   const filtered = state.employees.filter(e => {
     if (teamCategory !== "All" && (e.category || "Staff") !== teamCategory) return false;
@@ -9746,7 +9755,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
         <div className="agw-grid" style={{ gridTemplateColumns: "repeat(5,1fr)", marginBottom: 18 }}>
           <div className="agw-card"><div className="kpi-label">Team members</div><div className="kpi-value disp">{state.employees.length}</div></div>
           <div className="agw-card"><div className="kpi-label">On leave today</div><div className="kpi-value disp">{onLeaveCount}</div></div>
-          <div className="agw-card"><div className="kpi-label">On vacation today</div><div className="kpi-value disp">{onVacationCount}</div></div>
+          <div className="agw-card"><div className="kpi-label">On annual leave today</div><div className="kpi-value disp">{onVacationCount}</div></div>
           <div className="agw-card"><div className="kpi-label">Pending leave requests</div><div className="kpi-value disp">{pendingCount}</div></div>
           <div className="agw-card"><div className="kpi-label">Documents expiring</div><div className="kpi-value disp">{expiringDocsCount}</div></div>
         </div>
@@ -9757,6 +9766,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
           <button className={`tab ${tab==="me"?"active":""}`} onClick={()=>setTab("me")}>Profile</button>
           {isAdmin && <button className={`tab ${tab==="team"?"active":""}`} onClick={()=>setTab("team")}>Team</button>}
           {isAdmin && <button className={`tab ${tab==="attendance"?"active":""}`} onClick={()=>setTab("attendance")}>Attendance</button>}
+          {isAdminLikeRole && <button className={`tab ${tab==="payroll"?"active":""}`} onClick={()=>setTab("payroll")}>Payroll</button>}
           <button className={`tab ${tab==="leave"?"active":""}`} onClick={()=>setTab("leave")}>
             {isAdmin ? "Leave requests" : "My leave requests"}
             {(isAdmin ? pendingCount : myPendingCount) > 0 && <span className="agw-nav-badge" style={{marginLeft:6}}>{isAdmin ? pendingCount : myPendingCount}</span>}
@@ -9861,7 +9871,9 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
 
       {tab === "punch" && <PunchRequestsTable state={state} dispatch={dispatch} isAdmin={isAdmin} userId={userId} />}
 
-      {tab === "attendance" && isAdmin && <HrAttendanceReport state={state} dispatch={dispatch} onMarkAttendance={(id)=>setAttendanceFor(id)} />}
+      {tab === "attendance" && isAdmin && <AttendanceGridPage state={state} dispatch={dispatch} />}
+
+      {tab === "payroll" && isAdminLikeRole && <PayrollPage state={state} />}
 
       {docsFor && <StaffDocsModal employee={docsFor} dispatch={dispatch} onClose={()=>setDocsFor(null)} />}
       {leaveFor && <LeaveRequestModal employee={leaveFor} dispatch={dispatch} onClose={()=>setLeaveFor(null)} />}
@@ -10556,63 +10568,215 @@ function KnowledgeBasePage({ glassTheme } = {}) {
   );
 }
 
-function HrAttendanceReport({ state, dispatch, onMarkAttendance }) {
-  const { period, setPeriod, customFrom, setCustomFrom, customTo, setCustomTo, range } = usePeriod("month");
+const daysInMonthJs = (year, month1to12) => new Date(year, month1to12, 0).getDate();
+const monthLabel = (ym) => { const [y,m] = ym.split("-").map(Number); return new Date(y, m-1, 1).toLocaleString("en-US", { month:"long", year:"numeric" }); };
+const shiftMonth = (ym, delta) => { const [y,m] = ym.split("-").map(Number); const d = new Date(y, m-1+delta, 1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; };
+
+// Replaces the old today-only "Mark attendance" report: a full employee-by-day grid matching the
+// company's monthly payroll-attendance sheet, so HR can see and edit the whole month at once
+// instead of one status pick at a time. See MarkAttendanceModal (now date-aware) for cell edits.
+function AttendanceGridPage({ state, dispatch }) {
+  const [month, setMonth] = useState(daysFromNow(0).slice(0,7));
+  const [cellFor, setCellFor] = useState(null); // { employeeId, date }
+  const [year, mon] = month.split("-").map(Number);
+  const totalDays = daysInMonthJs(year, mon);
+  const days = Array.from({ length: totalDays }, (_, i) => i+1);
 
   const rows = state.employees.map(e => {
-    const inPeriod = (e.attendance||[]).filter(a => inRange(a.date, range));
-    const present = inPeriod.filter(a=>a.status==="Present").length;
-    const absent = inPeriod.filter(a=>a.status==="Absent").length;
-    const halfDay = inPeriod.filter(a=>a.status==="Half Day").length;
-    const leave = inPeriod.filter(a=>a.status==="Leave").length;
-    const vacation = inPeriod.filter(a=>a.status==="Vacation").length;
-    const marked = inPeriod.length;
-    const rate = marked > 0 ? Math.round(((present + halfDay*0.5) / marked) * 100) : null;
-    return { e, present, absent, halfDay, leave, vacation, marked, rate };
+    const byDate = {};
+    (e.attendance||[]).forEach(a => { byDate[a.date] = a.status; });
+    const cells = days.map(d => {
+      const date = `${month}-${String(d).padStart(2,"0")}`;
+      const isFriday = new Date(year, mon-1, d).getDay() === 5;
+      const status = isFriday ? "Friday" : (byDate[date] || null);
+      return { date, status };
+    });
+    const count = (s) => cells.filter(c=>c.status===s).length;
+    return { e, cells, present: count("Present"), friday: count("Friday"), sickLeave: count("Sick Leave"),
+      annualLeave: count("Annual Leave"), layOff: count("Lay Off"), halfDay: count("Half Day"), absent: count("Absent") };
   });
-
-  const totalPresent = rows.reduce((a,r)=>a+r.present,0);
-  const totalAbsent = rows.reduce((a,r)=>a+r.absent,0);
-  const totalLeave = rows.reduce((a,r)=>a+r.leave+r.vacation,0);
-  const avgRate = rows.filter(r=>r.rate!==null).length > 0
-    ? Math.round(rows.filter(r=>r.rate!==null).reduce((a,r)=>a+r.rate,0) / rows.filter(r=>r.rate!==null).length) : 0;
 
   return (
     <div>
-      <div style={{ marginBottom: 16 }}>
-        <PeriodFilter period={period} setPeriod={setPeriod} customFrom={customFrom} setCustomFrom={setCustomFrom} customTo={customTo} setCustomTo={setCustomTo} />
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14, flexWrap:"wrap", gap:10 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+          <button className="btn btn-sm btn-ghost" onClick={()=>setMonth(m=>shiftMonth(m,-1))}>‹</button>
+          <strong style={{ fontSize:14, minWidth:140, textAlign:"center" }}>{monthLabel(month)}</strong>
+          <button className="btn btn-sm btn-ghost" onClick={()=>setMonth(m=>shiftMonth(m,1))}>›</button>
+        </div>
+        <button className="btn btn-sm" onClick={()=>exportCSV(`attendance-${month}.csv`,
+          ["Name", ...days.map(d=>String(d)), "Present","Friday","Sick Leave","Annual Leave","Lay Off","Half Day","Absent"],
+          rows.map(r=>[r.e.name, ...r.cells.map(c=>c.status ? (ATTENDANCE_CODE[c.status]||c.status) : ""), r.present, r.friday, r.sickLeave, r.annualLeave, r.layOff, r.halfDay, r.absent]))}>
+          <Download size={13}/> Export CSV
+        </button>
       </div>
 
-      <ReportKpis items={[
-        { label:"Present days", value: totalPresent },
-        { label:"Absent days", value: totalAbsent },
-        { label:"Leave/Vacation days", value: totalLeave },
-        { label:"Avg attendance rate", value: `${avgRate}%` },
-      ]} />
-
-      <ReportTableCard title="Attendance by team member"
-        onExport={()=>exportCSV("attendance.csv", ["Name","Department","Present","Absent","Half Day","Leave","Vacation","Marked days","Attendance rate"],
-          rows.map(r=>[r.e.name, r.e.dept, r.present, r.absent, r.halfDay, r.leave, r.vacation, r.marked, r.rate!==null ? `${r.rate}%` : "—"]))}>
-        <table className="agw-table">
-          <thead><tr><th>User</th><th>Department</th><th>Present</th><th>Absent</th><th>Half Day</th><th>Leave</th><th>Vacation</th><th>Rate</th><th></th></tr></thead>
+      <div className="agw-card" style={{ padding:0, overflowX:"auto" }}>
+        <table className="agw-table" style={{ minWidth: 900, fontSize:11.5 }}>
+          <thead>
+            <tr>
+              <th style={{ position:"sticky", left:0, background:"var(--surface)", minWidth:140 }}>Employee</th>
+              {days.map(d => <th key={d} style={{ textAlign:"center", padding:"4px 2px" }}>{d}</th>)}
+              <th>P</th><th>F</th><th>SL</th><th>A.Leave</th><th>Lay Off</th><th>HF</th><th>A</th>
+            </tr>
+          </thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.e.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
-                <td>{r.e.dept}</td>
-                <td>{r.present}</td>
-                <td>{r.absent}</td>
-                <td>{r.halfDay}</td>
-                <td>{r.leave}</td>
-                <td>{r.vacation}</td>
-                <td>{r.rate!==null ? <Stamp tone={r.rate>=90?"success":r.rate>=70?"warning":"danger"}>{r.rate}%</Stamp> : <span className="pill">No data</span>}</td>
-                <td><button className="btn btn-sm btn-ghost" onClick={()=>onMarkAttendance(r.e.id)}>Mark</button></td>
+                <td style={{ position:"sticky", left:0, background:"var(--surface)", display:"flex", alignItems:"center", gap:6 }}>
+                  <span className="avatar" style={{ width:20, height:20, fontSize:9.5 }}>{r.e.initials}</span>{r.e.name}
+                </td>
+                {r.cells.map(c => (
+                  <td key={c.date} style={{ textAlign:"center", padding:"2px" }}>
+                    {c.status === "Friday" ? (
+                      <span style={{ color:"var(--ink-soft)" }}>F</span>
+                    ) : (
+                      <button
+                        onClick={()=>setCellFor({ employeeId:r.e.id, date:c.date })}
+                        title={c.status || "Unmarked — click to set"}
+                        style={{ border:"none", background:"transparent", cursor:"pointer", padding:"2px 4px", borderRadius:4,
+                          color: c.status ? `var(--${attendanceTone(c.status)==="neutral"?"ink-soft":attendanceTone(c.status)})` : "var(--hair)" }}>
+                        {c.status ? (ATTENDANCE_CODE[c.status]||c.status) : "·"}
+                      </button>
+                    )}
+                  </td>
+                ))}
+                <td className="mono">{r.present}</td>
+                <td className="mono">{r.friday}</td>
+                <td className="mono">{r.sickLeave}</td>
+                <td className="mono">{r.annualLeave}</td>
+                <td className="mono">{r.layOff}</td>
+                <td className="mono">{r.halfDay}</td>
+                <td className="mono">{r.absent}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </ReportTableCard>
+      </div>
+
+      {cellFor && (
+        <MarkAttendanceModal employees={state.employees} initialEmployeeId={cellFor.employeeId} lockEmployee date={cellFor.date} dispatch={dispatch} onClose={()=>setCellFor(null)} />
+      )}
     </div>
+  );
+}
+
+// Admin-only (see isAdminLikeRole in HrPage) — salary structure + the computed monthly payroll
+// report, with an Excel export matching the company's existing payroll template.
+function PayrollPage({ state }) {
+  const [month, setMonth] = useState(daysFromNow(0).slice(0,7));
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [salaryFor, setSalaryFor] = useState(null);
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setError("");
+    api.hr.payroll(month).then(data => { if (!cancelled) setRows(Array.isArray(data) ? data : []); })
+      .catch(err => { if (!cancelled) setError(err instanceof ApiError ? err.message : "Couldn't load payroll"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [month]);
+
+  const refetch = async () => { setLoading(true); try { setRows(await api.hr.payroll(month)); } finally { setLoading(false); } };
+
+  const downloadExcel = async () => {
+    setExporting(true);
+    try { downloadBlob(`Payroll-${month}.xlsx`, await api.hr.payrollExcel(month)); }
+    catch (err) { alert(err instanceof ApiError ? err.message : "Couldn't generate the payroll report"); }
+    finally { setExporting(false); }
+  };
+
+  const totalNet = rows.reduce((a,r)=>a+Number(r.netSalaryDue||0), 0);
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14, flexWrap:"wrap", gap:10 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+          <button className="btn btn-sm btn-ghost" onClick={()=>setMonth(m=>shiftMonth(m,-1))}>‹</button>
+          <strong style={{ fontSize:14, minWidth:140, textAlign:"center" }}>{monthLabel(month)}</strong>
+          <button className="btn btn-sm btn-ghost" onClick={()=>setMonth(m=>shiftMonth(m,1))}>›</button>
+        </div>
+        <button className="btn btn-sm btn-primary" disabled={exporting} onClick={downloadExcel}>
+          <Download size={13}/> {exporting ? "Generating…" : "Download Excel"}
+        </button>
+      </div>
+
+      <ReportKpis items={[
+        { label:"Employees on payroll", value: rows.length },
+        { label:"Total net salary due", value: money(totalNet) },
+      ]} />
+
+      {error && <div className="side-note" style={{ color:"var(--danger)" }}><AlertTriangle size={13} style={{verticalAlign:-2,marginRight:4}}/>{error}</div>}
+
+      <div className="agw-card" style={{ padding:0, overflowX:"auto" }}>
+        {loading ? <Empty icon={RefreshCw} text="Loading payroll…" /> : rows.length === 0 ? <Empty icon={Users} text="No active employees found." /> : (
+        <table className="agw-table" style={{ minWidth: 980 }}>
+          <thead><tr><th>Employee</th><th>Basic</th><th>HRA</th><th>Transport</th><th>Food</th><th>Other</th><th>Gross full pay</th><th>Worked days</th><th>Half day ded.</th><th>Net salary due</th><th></th></tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.userId}>
+                <td style={{display:"flex",alignItems:"center",gap:8}}>{r.name}</td>
+                <td className="mono">{money(r.basicSalary)}</td>
+                <td className="mono">{money(r.hra)}</td>
+                <td className="mono">{money(r.transport)}</td>
+                <td className="mono">{money(r.foodAllowance)}</td>
+                <td className="mono">{money(r.otherAllowance)}</td>
+                <td className="mono">{money(r.grossFullPay)}</td>
+                <td className="mono">{r.workedDays} / {r.workingDays}</td>
+                <td className="mono">{money(r.halfDayDeduction)}</td>
+                <td className="mono" style={{fontWeight:600}}>{money(r.netSalaryDue)}</td>
+                <td><button className="btn btn-sm btn-ghost" onClick={()=>setSalaryFor(r)}>Edit salary</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        )}
+      </div>
+
+      {salaryFor && <SalaryModal row={salaryFor} onClose={()=>setSalaryFor(null)} onSaved={async ()=>{ setSalaryFor(null); await refetch(); }} />}
+    </div>
+  );
+}
+
+function SalaryModal({ row, onClose, onSaved }) {
+  const [form, setForm] = useState({ basicSalary: row.basicSalary||0, hra: row.hra||0, transport: row.transport||0, foodAllowance: row.foodAllowance||0, otherAllowance: row.otherAllowance||0 });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const num = (v) => Number(v) || 0;
+  const gross = num(form.basicSalary) + num(form.hra) + num(form.transport) + num(form.foodAllowance) + num(form.otherAllowance);
+
+  const save = async () => {
+    setSaving(true); setError("");
+    try {
+      await api.hr.updateSalary(row.userId, form);
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save — please try again.");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal title={`Salary structure — ${row.name}`} onClose={onClose}>
+      <div className="row2">
+        <div className="field"><label>Basic salary</label><input type="number" value={form.basicSalary} onChange={ev=>setForm({...form,basicSalary:ev.target.value})} /></div>
+        <div className="field"><label>HRA</label><input type="number" value={form.hra} onChange={ev=>setForm({...form,hra:ev.target.value})} /></div>
+      </div>
+      <div className="row2">
+        <div className="field"><label>Transport</label><input type="number" value={form.transport} onChange={ev=>setForm({...form,transport:ev.target.value})} /></div>
+        <div className="field"><label>Food allowance</label><input type="number" value={form.foodAllowance} onChange={ev=>setForm({...form,foodAllowance:ev.target.value})} /></div>
+      </div>
+      <div className="field"><label>Other allowance</label><input type="number" value={form.otherAllowance} onChange={ev=>setForm({...form,otherAllowance:ev.target.value})} /></div>
+      <div className="side-note">Gross full pay (a fully-paid month): <strong>{money(gross)}</strong></div>
+      {error && <div className="side-note" style={{ color:"var(--danger)" }}><AlertTriangle size={13} style={{verticalAlign:-2,marginRight:4}}/>{error}</div>}
+      <div style={{ display:"flex", justifyContent:"flex-end", gap:8, marginTop: 16 }}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save changes"}</button>
+      </div>
+    </Modal>
   );
 }
 
@@ -10820,16 +10984,29 @@ function LeaveRequestsTable({ state, dispatch, isAdmin, userId }) {
   );
 }
 
-function MarkAttendanceModal({ employees, initialEmployeeId, dispatch, onClose }) {
+function MarkAttendanceModal({ employees, initialEmployeeId, lockEmployee, date, dispatch, onClose }) {
   const [employeeId, setEmployeeId] = useState(initialEmployeeId || employees[0]?.id || "");
-  const today = daysFromNow(0);
+  const [saving, setSaving] = useState(false);
+  const theDate = date || daysFromNow(0);
+  const isToday = theDate === daysFromNow(0);
   const emp = employees.find(x => x.id === employeeId);
-  const currentStatus = emp?.attendance.find(a => a.date === today)?.status || "Present";
+  const currentStatus = emp?.attendance.find(a => a.date === theDate)?.status || "Present";
+
+  const mark = async (status) => {
+    setSaving(true);
+    try {
+      await dispatch({ type:"MARK_ATTENDANCE", employeeId: emp.id, date: theDate, status, by:"HR" });
+      onClose();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : "Couldn't save — please try again.");
+      setSaving(false);
+    }
+  };
 
   return (
-    <Modal title="Mark attendance" sub={`Today — ${fmtDate(today)}. Defaults to Present unless changed.`} onClose={onClose}>
+    <Modal title="Mark attendance" sub={`${isToday ? "Today — " : ""}${fmtDate(theDate)}. Defaults to Present unless changed.`} onClose={onClose}>
       <div className="field"><label>Team member</label>
-        <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)}>
+        <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} disabled={!!lockEmployee}>
           {employees.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </div>
@@ -10838,10 +11015,10 @@ function MarkAttendanceModal({ employees, initialEmployeeId, dispatch, onClose }
           <div style={{ fontSize:12.5, color:"var(--ink-soft)", marginBottom:10 }}>Current status: <Stamp tone={attendanceTone(currentStatus)}>{currentStatus}</Stamp></div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
             {ATTENDANCE_STATUSES.map(s => (
-              <button key={s} className="btn" style={{
+              <button key={s} className="btn" disabled={saving} style={{
                   background: currentStatus===s ? "var(--brand)" : "var(--surface)", color: currentStatus===s ? "#fff" : "var(--ink)",
                   borderColor: currentStatus===s ? "var(--brand)" : "var(--hair)" }}
-                onClick={()=>dispatch({type:"MARK_ATTENDANCE", employeeId: emp.id, date:today, status:s, by:"HR"})}>{s}</button>
+                onClick={()=>mark(s)}>{s}</button>
             ))}
           </div>
         </>
@@ -12409,7 +12586,7 @@ function UsersReport({ state, range }) {
     const attendanceInPeriod = (e.attendance||[]).filter(a => inRange(a.date, range));
     const present = attendanceInPeriod.filter(a=>a.status==="Present").length;
     const absent = attendanceInPeriod.filter(a=>a.status==="Absent").length;
-    const onLeaveDays = attendanceInPeriod.filter(a=>a.status==="Leave"||a.status==="Vacation").length;
+    const onLeaveDays = attendanceInPeriod.filter(a=>a.status==="Sick Leave"||a.status==="Annual Leave").length;
     const leaveRequests = state.leaveRequests.filter(r => r.employeeId===e.id && inRange(r.requestedAt, range));
     const approvedLeave = leaveRequests.filter(r=>r.status==="Approved").length;
     return {
@@ -12466,7 +12643,7 @@ function AttendanceHRReport({ state, range }) {
     const inPeriod = (e.attendance||[]).filter(a => inRange(a.date, range));
     const present = inPeriod.filter(a=>a.status==="Present").length;
     const absent = inPeriod.filter(a=>a.status==="Absent").length;
-    const leaveVacation = inPeriod.filter(a=>a.status==="Leave"||a.status==="Vacation").length;
+    const leaveVacation = inPeriod.filter(a=>a.status==="Sick Leave"||a.status==="Annual Leave").length;
     const marked = inPeriod.length;
     const rate = marked > 0 ? Math.round((present/marked)*100) : null;
     const flaggedDocs = (e.docs||[]).filter(d => docState(d.expiry).label !== "Valid").length;

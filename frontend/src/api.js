@@ -370,6 +370,18 @@ export const api = {
     requestPunch: (payload) => post("/hr/punch-requests", payload),
     decidePunch: (id, status) => post(`/hr/punch-requests/${id}/decide`, { status }),
     removePunch: (id) => del(`/hr/punch-requests/${id}`),
+    // Admin-only — see src/routes/hr.routes.js (deliberately not isHrAdmin).
+    salaries: () => get("/hr/salary"),
+    updateSalary: (userId, payload) => patch(`/hr/salary/${userId}`, payload),
+    payroll: (month) => get(`/hr/payroll?month=${month}`),
+    // Same fetch-blob pattern as quotations.downloadPdf, since a plain <a href> can't send Bearer auth.
+    payrollExcel: async (month) => {
+      const headers = {};
+      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+      const res = await fetch(`/api/hr/payroll/excel?month=${month}`, { headers, cache: "no-store" });
+      if (!res.ok) throw new ApiError("Failed to generate the payroll report", res.status);
+      return res.blob();
+    },
   },
   incentives: {
     mine: () => get("/incentives/mine"),
