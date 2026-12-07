@@ -708,6 +708,59 @@ const govProfSplit = (items, quotationFeeType) => {
   return { subtotal, govTotal, profTotal, govFirst };
 };
 
+// Past line items across every quotation ever created, grouped by description, so the item
+// editor can suggest "what we charged last time" while typing instead of starting from a blank
+// field — most-used first, straight off raw quotation history rather than a separately
+// maintained catalog, so it reflects actual billing without anyone having to curate it.
+const buildItemSuggestions = (quotations, isGov) => {
+  const byDesc = new Map();
+  [...quotations]
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    .forEach(q => {
+      (q.items || []).forEach(it => {
+        const desc = (it.description || "").trim();
+        if (!desc || isGovFeeLine(it, q.feeType) !== isGov) return;
+        const key = desc.toLowerCase();
+        if (!byDesc.has(key)) byDesc.set(key, { description: desc, note: it.note || "", price: Number(it.price) || 0, count: 1 });
+        else byDesc.get(key).count++;
+      });
+    });
+  return [...byDesc.values()].sort((a, b) => b.count - a.count);
+};
+
+// Freeform description field with a dropdown of past items (see buildItemSuggestions) filtered
+// as you type — picking one fills description, note and price together instead of just the text,
+// since those three usually travel as a set for a given billed item.
+function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, placeholder }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  useEffect(() => {
+    const onDocMouseDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => document.removeEventListener("mousedown", onDocMouseDown);
+  }, []);
+  const query = value.trim().toLowerCase();
+  const results = (query ? suggestions.filter(s => s.description.toLowerCase().includes(query)) : suggestions).slice(0, 8);
+  return (
+    <div ref={wrapRef} style={{ position: "relative" }}>
+      <input style={style} value={value} placeholder={placeholder} autoComplete="off"
+        onChange={e => { onChange(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)} />
+      {open && results.length > 0 && (
+        <div className="agw-card" style={{ position: "absolute", zIndex: 20, top: "100%", left: 0, right: 0, marginTop: 4, padding: 6, maxHeight: 220, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,.12)" }}>
+          {results.map((s, i) => (
+            <div key={i} style={{ padding: "7px 8px", borderRadius: 6, cursor: "pointer" }}
+              onMouseDown={e => { e.preventDefault(); onPick(s); setOpen(false); }}>
+              <div style={{ fontSize: 12.5 }}>{s.description}</div>
+              <div style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 1 }}>QAR {s.price.toFixed(2)}{s.count > 1 ? ` · used ${s.count}×` : ""}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Mirrors quoteTotal in src/utils/helpers.js. itemDiscountTotal is what each line's own
 // discountPct already folded silently into its Amount — broken out here so it can be shown as
 // its own line instead of just vanishing into Sub Total. orderDiscountType picks how
@@ -3823,7 +3876,7 @@ function AddActivityControl({ onAdd }) {
 // client-facing document and the template it starts from can never visually drift apart.
 const DOC_CARD = { border:"1px solid var(--hair)", borderRadius:12, overflow:"hidden" };
 
-function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCols, themeColors, inputStyle, feeTypeContext, onFieldChange, onRemove, onAddActivity, onAddItem }) {
+function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCols, themeColors, inputStyle, feeTypeContext, onFieldChange, onFieldsChange, onRemove, onAddActivity, onAddItem, govSuggestions=[], profSuggestions=[] }) {
   return (
     <div style={{ fontSize:12.5, marginBottom:16 }}>
       <div style={{ ...DOC_CARD, marginBottom:10 }}>
@@ -3856,7 +3909,10 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                   <div style={{ padding:"10px 12px" }}>
                     {editingNow ? (
                       <>
-                        <input style={inputStyle} value={r.it.description || ""} onChange={e=>onFieldChange(r.idx,"description",e.target.value)} placeholder="Item description" />
+                        <ItemDescriptionInput style={inputStyle} value={r.it.description || ""} placeholder="Item description"
+                          onChange={val=>onFieldChange(r.idx,"description",val)}
+                          onPick={s=>onFieldsChange(r.idx,{ description:s.description, note:s.note, price:s.price })}
+                          suggestions={isGovFeeLine(r.it, feeTypeContext) ? govSuggestions : profSuggestions} />
                         {!(r.it.description || "").trim() && <span style={{ fontSize:10, color:"var(--danger)", display:"block", marginTop:2 }}>Required</span>}
                         <textarea rows={2} style={{ ...inputStyle, fontSize:11, color:"var(--ink-soft)", marginTop:3, resize:"vertical" }} value={r.it.note || ""} onChange={e=>onFieldChange(r.idx,"note",e.target.value)} placeholder={"Note (optional) — a numbered list gets its own line per number, e.g. 1 - ... 2 - ..."} />
                         {isActivityFeeItem(r.it) && <AddActivityControl onAdd={(name)=>onAddActivity(r.idx,name)} />}
@@ -4469,6 +4525,8 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
   const revisable = ["Sent","Under Negotiation","Client Accepted","Approved"].includes(q.status);
   const customerEmail = state?.customers.find(c=>c.name===q.customer)?.email;
   const linkedSalesOrder = state?.salesOrders.find(so => so.quotationId === q.id);
+  const govSuggestions = useMemo(() => buildItemSuggestions(state?.quotations || [], true), [state?.quotations]);
+  const profSuggestions = useMemo(() => buildItemSuggestions(state?.quotations || [], false), [state?.quotations]);
 
   // "content" holds the committed (saved) text/items shown everywhere in this modal.
   // "draft" is the working copy while Visual edit is active.
@@ -4847,7 +4905,8 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
 
             <QuoteItemsCard blocks={blocks} hasGovItems={hasGovItems} hasProfItems={hasProfItems} editingNow={editingNow}
               gridCols={gridCols} themeColors={themeColors} inputStyle={inputStyle} feeTypeContext={q.feeType}
-              onFieldChange={updateItemField} onRemove={removeItemAt} onAddActivity={addActivityToItem} onAddItem={addItem} />
+              onFieldChange={updateItemField} onFieldsChange={updateItemFields} onRemove={removeItemAt} onAddActivity={addActivityToItem} onAddItem={addItem}
+              govSuggestions={govSuggestions} profSuggestions={profSuggestions} />
 
             <QuoteTotalsCard split={pdfSplit} itemDiscountTotal={pdfItemDiscountTotal} subtotal={pdfSubtotal} discountAmount={pdfDiscountAmount} total={pdfTotal}
               editingNow={editingNow} orderDiscount={src.orderDiscount} orderDiscountType={src.orderDiscountType}
@@ -4954,6 +5013,8 @@ function QuotationTemplateEditor({ state, dispatch, isAdmin }) {
   const [savingServiceCost, setSavingServiceCost] = useState(false);
   const [removingService, setRemovingService] = useState(null);
   const hasTemplate = !!state.quotationTemplates[service];
+  const govSuggestions = useMemo(() => buildItemSuggestions(state.quotations || [], true), [state.quotations]);
+  const profSuggestions = useMemo(() => buildItemSuggestions(state.quotations || [], false), [state.quotations]);
 
   const clearForm = () => {
     setItems([]); setTerms(""); setNotes(""); setSubject(""); setOrderDiscount(0); setOrderDiscountType("amount"); setBank(""); setFooterNote("");
@@ -5151,7 +5212,8 @@ function QuotationTemplateEditor({ state, dispatch, isAdmin }) {
 
           <QuoteItemsCard blocks={blocks} hasGovItems={hasGovItems} hasProfItems={hasProfItems} editingNow={true}
             gridCols={gridCols} themeColors={themeColors} inputStyle={inputStyle} feeTypeContext="Professional Fee"
-            onFieldChange={updateItemField} onRemove={removeItemAt} onAddActivity={addActivityToItem} onAddItem={addItem} />
+            onFieldChange={updateItemField} onFieldsChange={updateItemFields} onRemove={removeItemAt} onAddActivity={addActivityToItem} onAddItem={addItem}
+            govSuggestions={govSuggestions} profSuggestions={profSuggestions} />
 
           <QuoteTotalsCard split={split} itemDiscountTotal={itemDiscountTotal} subtotal={subtotal} discountAmount={discountAmount} total={total}
             editingNow={true} orderDiscount={orderDiscount} orderDiscountType={orderDiscountType}
