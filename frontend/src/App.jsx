@@ -747,6 +747,23 @@ const buildItemSuggestions = (quotations, isGov) => {
   return [...byDesc.values()].sort((a, b) => b.count - a.count);
 };
 
+// Grows to fit its full value instead of clipping it behind an internal scrollbar — used for the
+// item note (can run to several lines, e.g. a Professional Fee's inclusions list) and anywhere
+// else a fixed-rows textarea would otherwise hide part of what's actually typed.
+function AutoGrowTextarea({ value, onChange, style, placeholder }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  }, [value]);
+  return (
+    <textarea ref={ref} rows={1} style={{ ...style, resize: "none", overflow: "hidden", display: "block" }}
+      value={value} onChange={onChange} placeholder={placeholder} />
+  );
+}
+
 // Freeform description field with a dropdown of past items (see buildItemSuggestions) filtered
 // as you type — picking one fills description, note and price together instead of just the text,
 // since those three usually travel as a set for a given billed item. The dropdown is portaled out
@@ -3973,7 +3990,7 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                           onPick={s=>onFieldsChange(r.idx,{ description:s.description, note:s.note, price:s.price })}
                           suggestions={isGovFeeLine(r.it, feeTypeContext) ? govSuggestions : profSuggestions} />
                         {!(r.it.description || "").trim() && <span style={{ fontSize:10, color:"var(--danger)", display:"block", marginTop:2 }}>Required</span>}
-                        <textarea rows={2} style={{ ...inputStyle, fontSize:11, color:"var(--ink-soft)", marginTop:3, resize:"vertical" }} value={r.it.note || ""} onChange={e=>onFieldChange(r.idx,"note",e.target.value)} placeholder={"Note (optional) — a numbered list gets its own line per number, e.g. 1 - ... 2 - ..."} />
+                        <AutoGrowTextarea style={{ ...inputStyle, fontSize:11, color:"var(--ink-soft)", marginTop:3 }} value={r.it.note || ""} onChange={e=>onFieldChange(r.idx,"note",e.target.value)} placeholder={"Note (optional) — a numbered list gets its own line per number, e.g. 1 - ... 2 - ..."} />
                         {isActivityFeeItem(r.it) && <AddActivityControl onAdd={(name)=>onAddActivity(r.idx,name)} />}
                       </>
                     ) : (<>
