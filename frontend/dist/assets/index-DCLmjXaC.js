@@ -343,13 +343,16 @@ EOD`}return{to_workbook:r,to_sheet:n,from_sheet:o}})(),ho=(function(){function e
   .modal div:has(> table) { overflow-x: auto; }
   .doc-paper { border: 1px solid var(--hair); border-radius: var(--radius-sm); padding: 32px 36px; background: #fff; overflow-x: auto; }
   /* Visual edit's fields used to be a flat dashed underline flush against the page — looked like a
-     stray formatting artifact rather than something you could click into. A real bordered, rounded
-     field (still tinted gold so it reads as "editable" against the plain document text around it)
-     plus a focus ring makes it unmistakably an input and gives editing a far less dated feel. */
-  .doc-paper input, .doc-paper textarea { border: 1px solid var(--gold); border-radius: 8px; background: var(--gold-tint);
-    padding: 7px 9px; transition: box-shadow .12s ease, border-color .12s ease; }
-  .doc-paper input:focus, .doc-paper textarea:focus { outline: none; border-color: var(--gold-dark); box-shadow: 0 0 0 3px rgba(232,121,30,.18); }
-  .doc-paper input::placeholder, .doc-paper textarea::placeholder { color: var(--ink-soft); opacity: .7; }
+     stray formatting artifact rather than something you could click into. Soft-UI treatment instead
+     of a hard outline: no visible border, a gently rounded card sitting on a soft shadow so it reads
+     as "lifted" off the page, still in the app's own gold accent (not a borrowed blue) so it stays
+     consistent with the rest of the CRM. */
+  .doc-paper input, .doc-paper textarea { border: none; border-radius: var(--radius); background: var(--page);
+    padding: 9px 12px; box-shadow: 0 1px 2px rgba(16,24,32,.04), 0 4px 10px rgba(16,24,32,.06);
+    transition: box-shadow .15s ease, background .15s ease; }
+  .doc-paper input:focus, .doc-paper textarea:focus { outline: none; background: var(--surface);
+    box-shadow: 0 0 0 3px var(--gold-tint), 0 2px 8px rgba(16,24,32,.08); }
+  .doc-paper input::placeholder, .doc-paper textarea::placeholder { color: var(--ink-soft); opacity: .6; }
 
   /* Floating "more to see" affordance injected by TableScrollHint (ui.jsx) over any wide table
      that's actually overflowing on a small screen — pulses so it's not just another static icon
