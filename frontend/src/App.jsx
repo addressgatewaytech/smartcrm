@@ -9846,7 +9846,7 @@ function QuotationIncentivePanel({ quotationId }) {
 // Matches the company's monthly payroll-attendance sheet. "Friday" isn't in this list — it's
 // never stored as an attendance row, only derived from the date wherever the grid is shown.
 const ATTENDANCE_STATUSES = ["Present","Sick Leave","Annual Leave","Lay Off","Half Day","Absent"];
-const ATTENDANCE_CODE = { Present:"P", "Sick Leave":"SL", "Annual Leave":"AL", "Lay Off":"Lay Off", "Half Day":"HF", Absent:"A", Friday:"F" };
+const ATTENDANCE_CODE = { Present:"P", "Sick Leave":"SL", "Annual Leave":"AL", "Lay Off":"LF", "Half Day":"HF", Absent:"A", Friday:"F" };
 // "Leave" here (as opposed to "Sick Leave"/"Annual Leave") isn't an attendance status at all — it's
 // the display-only override label used where an approved leave_requests row takes priority over
 // whatever's marked in attendance for today (see onLeaveToday call sites).
@@ -10777,7 +10777,7 @@ function AttendanceGridPage({ state, dispatch }) {
               {days.map(d => <th key={d} style={{ textAlign:"center", padding:"4px 2px", borderRight:"1px solid var(--hair)" }}>{d}</th>)}
               <th style={{ borderRight:"1px solid var(--hair)" }}>P</th><th style={{ borderRight:"1px solid var(--hair)" }}>F</th>
               <th style={{ borderRight:"1px solid var(--hair)" }}>SL</th><th style={{ borderRight:"1px solid var(--hair)" }}>AL</th>
-              <th style={{ borderRight:"1px solid var(--hair)" }}>Lay Off</th><th style={{ borderRight:"1px solid var(--hair)" }}>HF</th><th>A</th>
+              <th style={{ borderRight:"1px solid var(--hair)" }}>LF</th><th style={{ borderRight:"1px solid var(--hair)" }}>HF</th><th>A</th>
             </tr>
           </thead>
           <tbody>
