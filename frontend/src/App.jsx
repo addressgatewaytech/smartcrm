@@ -10773,7 +10773,8 @@ function AttendanceGridPage({ state, dispatch }) {
         <table className="agw-table" style={{ minWidth: 900, fontSize:11.5, borderCollapse:"collapse" }}>
           <thead>
             <tr>
-              <th style={{ position:"sticky", left:0, background:"var(--surface)", minWidth:140, borderRight:"1px solid var(--hair)" }}>Employee</th>
+              <th style={{ position:"sticky", left:0, background:"var(--surface)", minWidth:30, borderRight:"1px solid var(--hair)" }}>#</th>
+              <th style={{ position:"sticky", left:30, background:"var(--surface)", minWidth:140, borderRight:"1px solid var(--hair)" }}>Employee</th>
               {days.map(d => <th key={d} style={{ textAlign:"center", padding:"4px 2px", borderRight:"1px solid var(--hair)" }}>{d}</th>)}
               <th style={{ borderRight:"1px solid var(--hair)" }}>P</th><th style={{ borderRight:"1px solid var(--hair)" }}>F</th>
               <th style={{ borderRight:"1px solid var(--hair)" }}>SL</th><th style={{ borderRight:"1px solid var(--hair)" }}>AL</th>
@@ -10781,9 +10782,10 @@ function AttendanceGridPage({ state, dispatch }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map(r => (
+            {rows.map((r, i) => (
               <tr key={r.e.id}>
-                <td style={{ position:"sticky", left:0, background:"var(--surface)", display:"flex", alignItems:"center", gap:6, borderRight:"1px solid var(--hair)" }}>
+                <td className="mono" style={{ position:"sticky", left:0, background:"var(--surface)", fontSize:12, color:"var(--ink-soft)", borderRight:"1px solid var(--hair)" }}>{i + 1}</td>
+                <td style={{ position:"sticky", left:30, background:"var(--surface)", display:"flex", alignItems:"center", gap:6, borderRight:"1px solid var(--hair)" }}>
                   <span className="avatar" style={{ width:20, height:20, fontSize:9.5 }}>{r.e.initials}</span>{r.e.name}
                 </td>
                 {r.cells.map(c => (
@@ -10884,10 +10886,11 @@ function PayrollPage({ state }) {
       <div className="agw-card" style={{ padding:0, overflowX:"auto" }}>
         {loading ? <Empty icon={RefreshCw} text="Loading payroll…" /> : rows.length === 0 ? <Empty icon={Users} text="No active employees found." /> : (
         <table className="agw-table" style={{ minWidth: 980 }}>
-          <thead><tr><th>Employee</th><th>Basic</th><th>HRA</th><th>Transport</th><th>Food</th><th>Other</th><th>Gross full pay</th><th>Worked days</th><th>Half day ded.</th><th>Net salary due</th><th></th></tr></thead>
+          <thead><tr><th>#</th><th>Employee</th><th>Basic</th><th>HRA</th><th>Transport</th><th>Food</th><th>Other</th><th>Gross full pay</th><th>Worked days</th><th>Half day ded.</th><th>Net salary due</th><th></th></tr></thead>
           <tbody>
-            {rows.map(r => (
+            {rows.map((r, i) => (
               <tr key={r.userId}>
+                <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{i + 1}</td>
                 <td style={{display:"flex",alignItems:"center",gap:8}}>{r.name}</td>
                 <td className="mono">{money(r.basicSalary)}</td>
                 <td className="mono">{money(r.hra)}</td>
@@ -10976,12 +10979,13 @@ function ResignedEmployeesPage() {
       <div className="agw-card" style={{ padding:0, overflowX:"auto" }}>
         {loading ? <Empty icon={RefreshCw} text="Loading…" /> : rows.length === 0 ? <Empty icon={Users} text="No resigned employees found." /> : (
         <table className="agw-table" style={{ minWidth: 860 }}>
-          <thead><tr><th>Employee</th><th>Staff File #</th><th>Job title</th><th>Basic</th><th>HRA</th><th>Transport</th><th>Food</th><th>Other</th><th>Gross full pay</th><th>Last updated</th></tr></thead>
+          <thead><tr><th>#</th><th>Employee</th><th>Staff File #</th><th>Job title</th><th>Basic</th><th>HRA</th><th>Transport</th><th>Food</th><th>Other</th><th>Gross full pay</th><th>Last updated</th></tr></thead>
           <tbody>
-            {rows.map(r => {
+            {rows.map((r, i) => {
               const gross = Number(r.basic_salary||0) + Number(r.hra||0) + Number(r.transport||0) + Number(r.food_allowance||0) + Number(r.other_allowance||0);
               return (
                 <tr key={r.user_id}>
+                  <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{i + 1}</td>
                   <td>{r.name}</td>
                   <td className="mono" style={{fontSize:12}}>{r.emp_code || "—"}</td>
                   <td style={{fontSize:12.5}}>{r.designation || "—"}</td>
