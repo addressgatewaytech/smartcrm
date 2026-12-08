@@ -9846,11 +9846,15 @@ function QuotationIncentivePanel({ quotationId }) {
 // Matches the company's monthly payroll-attendance sheet. "Friday" isn't in this list — it's
 // never stored as an attendance row, only derived from the date wherever the grid is shown.
 const ATTENDANCE_STATUSES = ["Present","Sick Leave","Annual Leave","Lay Off","Half Day","Absent"];
-const ATTENDANCE_CODE = { Present:"P", "Sick Leave":"SL", "Annual Leave":"A.Leave", "Lay Off":"Lay Off", "Half Day":"HF", Absent:"A", Friday:"F" };
+const ATTENDANCE_CODE = { Present:"P", "Sick Leave":"SL", "Annual Leave":"AL", "Lay Off":"Lay Off", "Half Day":"HF", Absent:"A", Friday:"F" };
 // "Leave" here (as opposed to "Sick Leave"/"Annual Leave") isn't an attendance status at all — it's
 // the display-only override label used where an approved leave_requests row takes priority over
 // whatever's marked in attendance for today (see onLeaveToday call sites).
 const attendanceTone = (status) => status === "Present" ? "success" : status === "Absent" ? "danger" : status === "Half Day" ? "warning" : status === "Sick Leave" ? "info" : status === "Annual Leave" ? "gold" : status === "Lay Off" ? "neutral" : status === "Leave" ? "info" : "neutral";
+// Full cell colour-coding for the Attendance grid, like an Excel conditional-formatting legend —
+// one background/foreground pair per status, reusing the app's existing tone palette.
+const ATTENDANCE_BG = { Present:"var(--success-tint)", "Sick Leave":"var(--info-tint)", "Annual Leave":"var(--gold-tint)", "Lay Off":"#F0EEE7", "Half Day":"var(--warning-tint)", Absent:"var(--danger-tint)", Friday:"var(--page)" };
+const ATTENDANCE_FG = { Present:"var(--success)", "Sick Leave":"var(--info)", "Annual Leave":"var(--gold)", "Lay Off":"var(--ink-soft)", "Half Day":"var(--warning)", Absent:"var(--danger)", Friday:"var(--ink-soft)" };
 
 function HrPage({ state, dispatch, role, userId, glassTheme }) {
   const isAdmin = ADMIN_LIKE.includes(role) || role === "hr";
@@ -10739,7 +10743,10 @@ function AttendanceGridPage({ state, dispatch }) {
     const cells = days.map(d => {
       const date = `${month}-${String(d).padStart(2,"0")}`;
       const isFriday = new Date(year, mon-1, d).getDay() === 5;
-      const status = isFriday ? "Friday" : (byDate[date] || null);
+      // An explicit record (e.g. someone marked Present for working a Friday) must win over the
+      // Friday default — it used to be the other way round, which silently dropped those days
+      // from the Present count.
+      const status = byDate[date] || (isFriday ? "Friday" : null);
       return { date, status };
     });
     const count = (s) => cells.filter(c=>c.status===s).length;
@@ -10763,46 +10770,58 @@ function AttendanceGridPage({ state, dispatch }) {
       </div>
 
       <div className="agw-card" style={{ padding:0, overflowX:"auto" }}>
-        <table className="agw-table" style={{ minWidth: 900, fontSize:11.5 }}>
+        <table className="agw-table" style={{ minWidth: 900, fontSize:11.5, borderCollapse:"collapse" }}>
           <thead>
             <tr>
-              <th style={{ position:"sticky", left:0, background:"var(--surface)", minWidth:140 }}>Employee</th>
-              {days.map(d => <th key={d} style={{ textAlign:"center", padding:"4px 2px" }}>{d}</th>)}
-              <th>P</th><th>F</th><th>SL</th><th>A.Leave</th><th>Lay Off</th><th>HF</th><th>A</th>
+              <th style={{ position:"sticky", left:0, background:"var(--surface)", minWidth:140, borderRight:"1px solid var(--hair)" }}>Employee</th>
+              {days.map(d => <th key={d} style={{ textAlign:"center", padding:"4px 2px", borderRight:"1px solid var(--hair)" }}>{d}</th>)}
+              <th style={{ borderRight:"1px solid var(--hair)" }}>P</th><th style={{ borderRight:"1px solid var(--hair)" }}>F</th>
+              <th style={{ borderRight:"1px solid var(--hair)" }}>SL</th><th style={{ borderRight:"1px solid var(--hair)" }}>AL</th>
+              <th style={{ borderRight:"1px solid var(--hair)" }}>Lay Off</th><th style={{ borderRight:"1px solid var(--hair)" }}>HF</th><th>A</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.e.id}>
-                <td style={{ position:"sticky", left:0, background:"var(--surface)", display:"flex", alignItems:"center", gap:6 }}>
+                <td style={{ position:"sticky", left:0, background:"var(--surface)", display:"flex", alignItems:"center", gap:6, borderRight:"1px solid var(--hair)" }}>
                   <span className="avatar" style={{ width:20, height:20, fontSize:9.5 }}>{r.e.initials}</span>{r.e.name}
                 </td>
                 {r.cells.map(c => (
-                  <td key={c.date} style={{ textAlign:"center", padding:"2px" }}>
+                  <td key={c.date} style={{ textAlign:"center", padding:"2px", borderRight:"1px solid var(--hair)",
+                    background: c.status ? ATTENDANCE_BG[c.status] : undefined }}>
                     {c.status === "Friday" ? (
                       <span style={{ color:"var(--ink-soft)" }}>F</span>
                     ) : (
                       <button
                         onClick={()=>setCellFor({ employeeId:r.e.id, date:c.date })}
                         title={c.status || "Unmarked — click to set"}
-                        style={{ border:"none", background:"transparent", cursor:"pointer", padding:"2px 4px", borderRadius:4,
-                          color: c.status ? `var(--${attendanceTone(c.status)==="neutral"?"ink-soft":attendanceTone(c.status)})` : "var(--hair)" }}>
+                        style={{ border:"none", background:"transparent", cursor:"pointer", padding:"2px 4px", borderRadius:4, fontWeight:600,
+                          color: c.status ? ATTENDANCE_FG[c.status] : "var(--hair)" }}>
                         {c.status ? (ATTENDANCE_CODE[c.status]||c.status) : "·"}
                       </button>
                     )}
                   </td>
                 ))}
-                <td className="mono">{r.present}</td>
-                <td className="mono">{r.friday}</td>
-                <td className="mono">{r.sickLeave}</td>
-                <td className="mono">{r.annualLeave}</td>
-                <td className="mono">{r.layOff}</td>
-                <td className="mono">{r.halfDay}</td>
+                <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.present}</td>
+                <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.friday}</td>
+                <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.sickLeave}</td>
+                <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.annualLeave}</td>
+                <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.layOff}</td>
+                <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.halfDay}</td>
                 <td className="mono">{r.absent}</td>
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div style={{ display:"flex", flexWrap:"wrap", gap:14, marginTop:12, fontSize:11.5, color:"var(--ink-soft)" }}>
+        {[...ATTENDANCE_STATUSES, "Friday"].map(s => (
+          <div key={s} style={{ display:"flex", alignItems:"center", gap:6 }}>
+            <span style={{ width:14, height:14, borderRadius:4, background:ATTENDANCE_BG[s], border:"1px solid var(--hair)", display:"inline-block" }} />
+            {s} ({ATTENDANCE_CODE[s]})
+          </div>
+        ))}
       </div>
 
       {cellFor && (
