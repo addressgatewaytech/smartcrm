@@ -3964,8 +3964,8 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                     </>)}
                   </div>
                   {editingNow && (
-                    <div style={{ padding:"10px 12px", textAlign:"right", alignSelf:"center" }}>
-                      <input type="number" min={1} style={{ ...inputStyle, textAlign:"right" }} value={r.it.qty} onChange={e=>onFieldChange(r.idx,"qty",(e.target.value === "" ? "" : Number(e.target.value)))} />
+                    <div style={{ padding:"10px 6px", textAlign:"right", alignSelf:"center" }}>
+                      <input type="number" min={1} style={{ ...inputStyle, textAlign:"right", padding:"9px 6px" }} value={r.it.qty} onChange={e=>onFieldChange(r.idx,"qty",(e.target.value === "" ? "" : Number(e.target.value)))} />
                     </div>
                   )}
                   <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums", alignSelf:"center" }}>
@@ -4865,7 +4865,7 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
         });
         const hasGovItems = blocks.some(b => b.isGov);
         const hasProfItems = blocks.some(b => !b.isGov);
-        const gridCols = editingNow ? "30px 1fr 50px 90px 90px 48px" : "30px 1fr 90px 90px";
+        const gridCols = editingNow ? "30px 1fr 64px 90px 90px 48px" : "30px 1fr 90px 90px";
         const { subtotal: pdfSubtotal, itemDiscountTotal: pdfItemDiscountTotal, discountAmount: pdfDiscountAmount, total: pdfTotal } =
           quoteTotals(src.items, src.orderDiscount, src.orderDiscountType || "amount");
         const pdfSplit = govProfSplit(src.items, q.feeType);
@@ -5114,7 +5114,7 @@ function QuotationTemplateEditor({ state, dispatch, isAdmin }) {
   });
   const hasGovItems = blocks.some(b => b.isGov);
   const hasProfItems = blocks.some(b => !b.isGov);
-  const gridCols = "30px 1fr 50px 90px 90px 48px";
+  const gridCols = "30px 1fr 64px 90px 90px 48px";
   const { subtotal, itemDiscountTotal, discountAmount, total } = quoteTotals(items, orderDiscount, orderDiscountType);
   const split = govProfSplit(items, "Professional Fee");
 
