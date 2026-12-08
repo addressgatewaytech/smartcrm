@@ -23,6 +23,7 @@ export const mapUser = (u) => ({
   mobileC: u.mobile_c ?? u.mobileC ?? null,
   cloudLink: u.cloud_link ?? u.cloudLink ?? null,
   listAsEmployee: !!(u.list_as_employee ?? u.listAsEmployee ?? 1),
+  payrollExempt: !!(u.payroll_exempt ?? u.payrollExempt ?? 0),
   docs: (u.docs || []).map(mapStaffDoc),
   attendance: [],
   dataActivity: { date: null, emailsSent: 0, whatsappsSent: 0, lastEmailAt: null, lastWhatsappAt: null },

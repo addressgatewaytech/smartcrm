@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS users (
   -- per-account (Users & Roles) for logins that aren't really staff — a vendor/system account —
   -- without needing to deactivate (which would also lock them out of signing in).
   list_as_employee TINYINT(1) NOT NULL DEFAULT 1,
+  -- Opt-in, not opt-out (unlike list_as_employee above): defaults to 0 so every existing/new
+  -- account keeps showing up in the monthly salary Payroll report exactly like before this column
+  -- existed. Admin ticks it per-account (Users & Roles) for staff who are paid on the Sales
+  -- Incentive model instead of a fixed salary, so they don't get a (wrong, $0) Payroll row — they
+  -- still show up in Team/Attendance normally, only Payroll is affected.
+  payroll_exempt TINYINT(1) NOT NULL DEFAULT 0,
   created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 

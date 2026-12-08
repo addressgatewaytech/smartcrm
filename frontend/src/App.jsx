@@ -11734,7 +11734,7 @@ function StaffDocsModal({ employee: e, dispatch, onClose }) {
 
 function UsersPage({ state, dispatch, role, glassTheme }) {
   const [tab, setTab] = useState("users");
-  const blank = { name:"", email:"", password:"", roles:["sales_exec"], dept:"Sales", initials:"", joinedDate: daysFromNow(0), dateOfBirth:"", designation:"", category:"Staff", listAsEmployee:true };
+  const blank = { name:"", email:"", password:"", roles:["sales_exec"], dept:"Sales", initials:"", joinedDate: daysFromNow(0), dateOfBirth:"", designation:"", category:"Staff", listAsEmployee:true, payrollExempt:false };
   const [showAdd, setShowAdd] = useState(false);
   const [editUser, setEditUser] = useState(null);
   const [removeUser, setRemoveUser] = useState(null);
@@ -11752,7 +11752,7 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
     [e.name, e.dept, e.designation, e.email].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const pg = usePagination(visibleUsers);
 
-  const openEdit = (e) => { setEditUser(e); setForm({ name:e.name, email:e.email||"", password:"", roles:e.roles, dept:e.dept, initials:e.initials, joinedDate: (e.joined||"").slice(0,10), dateOfBirth: (e.dateOfBirth||"").slice(0,10), designation:e.designation||"", category:e.category||"Staff", listAsEmployee: e.listAsEmployee !== false }); setSaveError(""); };
+  const openEdit = (e) => { setEditUser(e); setForm({ name:e.name, email:e.email||"", password:"", roles:e.roles, dept:e.dept, initials:e.initials, joinedDate: (e.joined||"").slice(0,10), dateOfBirth: (e.dateOfBirth||"").slice(0,10), designation:e.designation||"", category:e.category||"Staff", listAsEmployee: e.listAsEmployee !== false, payrollExempt: !!e.payrollExempt }); setSaveError(""); };
   const closeModal = () => { setShowAdd(false); setEditUser(null); setForm(blank); setSaveError(""); };
 
   // Not fire-and-forget: a rejected dispatch (e.g. "email already in use") used to be silently
@@ -11762,7 +11762,7 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
     setSaveError("");
     try {
       if (editUser) {
-        const payload = { name: form.name, email: form.email, roles: form.roles, dept: form.dept, initials: form.initials, joinedDate: form.joinedDate, dateOfBirth: form.dateOfBirth, designation: form.designation, category: form.category, listAsEmployee: form.listAsEmployee };
+        const payload = { name: form.name, email: form.email, roles: form.roles, dept: form.dept, initials: form.initials, joinedDate: form.joinedDate, dateOfBirth: form.dateOfBirth, designation: form.designation, category: form.category, listAsEmployee: form.listAsEmployee, payrollExempt: form.payrollExempt };
         await dispatch({type:"UPDATE_USER", id:editUser.id, payload});
         if (form.password) await dispatch({type:"RESET_USER_PASSWORD", id:editUser.id, password: form.password});
       } else {
@@ -11864,6 +11864,11 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
             List in HR's Employee directory
           </label>
           {!form.listAsEmployee && <div className="side-note" style={{marginTop:-6, marginBottom:10}}>Unticked: this login won't appear in HR's Team, Attendance, or Payroll lists — use this for accounts that aren't really staff (a vendor or system login). It can still sign in and hold roles as normal.</div>}
+          <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13, marginTop:4, marginBottom:10 }}>
+            <input type="checkbox" checked={form.payrollExempt} onChange={e=>setForm({...form,payrollExempt:e.target.checked})} />
+            Exclude from Payroll (paid on the Sales Incentive model, not a fixed salary)
+          </label>
+          {form.payrollExempt && <div className="side-note" style={{marginTop:-6, marginBottom:10}}>Ticked: this person won't appear on the monthly Payroll report at all. They still show up normally in Team and Attendance.</div>}
           <div className="row2">
             <div className="field"><label>Join date</label><input type="date" value={form.joinedDate} onChange={e=>setForm({...form,joinedDate:e.target.value})} /></div>
             <div className="field"><label>Date of birth</label><input type="date" value={form.dateOfBirth} onChange={e=>setForm({...form,dateOfBirth:e.target.value})} /></div>
