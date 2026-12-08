@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import * as XLSX from "xlsx";
 import { api, setToken, getToken, ApiError, isImpersonating, beginImpersonation, endImpersonation, clearAllTokens } from "./api";
 import { useApiStore } from "./store";
@@ -730,24 +731,48 @@ const buildItemSuggestions = (quotations, isGov) => {
 
 // Freeform description field with a dropdown of past items (see buildItemSuggestions) filtered
 // as you type — picking one fills description, note and price together instead of just the text,
-// since those three usually travel as a set for a given billed item.
+// since those three usually travel as a set for a given billed item. The dropdown is portaled to
+// document.body and positioned with fixed coordinates off the input's own bounding box — it sits
+// inside a fee-type block (DOC_CARD) that's deliberately overflow:hidden for its rounded corners,
+// which would otherwise clip (and make unclickable) a plain absolutely-positioned dropdown.
 function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, placeholder }) {
   const [open, setOpen] = useState(false);
+  const [rect, setRect] = useState(null);
   const wrapRef = useRef(null);
+  const inputRef = useRef(null);
+
+  const recalc = () => {
+    if (!inputRef.current) return;
+    const r = inputRef.current.getBoundingClientRect();
+    setRect({ top: r.bottom + 4, left: r.left, width: r.width });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    recalc();
+    window.addEventListener("scroll", recalc, true);
+    window.addEventListener("resize", recalc);
+    return () => {
+      window.removeEventListener("scroll", recalc, true);
+      window.removeEventListener("resize", recalc);
+    };
+  }, [open]);
+
   useEffect(() => {
     const onDocMouseDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
     document.addEventListener("mousedown", onDocMouseDown);
     return () => document.removeEventListener("mousedown", onDocMouseDown);
   }, []);
+
   const query = value.trim().toLowerCase();
   const results = (query ? suggestions.filter(s => s.description.toLowerCase().includes(query)) : suggestions).slice(0, 8);
   return (
     <div ref={wrapRef} style={{ position: "relative" }}>
-      <input style={style} value={value} placeholder={placeholder} autoComplete="off"
+      <input ref={inputRef} style={style} value={value} placeholder={placeholder} autoComplete="off"
         onChange={e => { onChange(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)} />
-      {open && results.length > 0 && (
-        <div className="agw-card" style={{ position: "absolute", zIndex: 20, top: "100%", left: 0, right: 0, marginTop: 4, padding: 6, maxHeight: 220, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,.12)" }}>
+      {open && results.length > 0 && rect && createPortal(
+        <div className="agw-card" style={{ position: "fixed", zIndex: 1000, top: rect.top, left: rect.left, width: rect.width, padding: 6, maxHeight: 220, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
           {results.map((s, i) => (
             <div key={i} style={{ padding: "7px 8px", borderRadius: 6, cursor: "pointer" }}
               onMouseDown={e => { e.preventDefault(); onPick(s); setOpen(false); }}>
@@ -755,7 +780,8 @@ function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, pla
               <div style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 1 }}>QAR {s.price.toFixed(2)}{s.count > 1 ? ` · used ${s.count}×` : ""}</div>
             </div>
           ))}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
