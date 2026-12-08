@@ -3975,9 +3975,9 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                   </div>
                   <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums", alignSelf:"center" }}>{(r.it.qty*r.it.price*(1-(r.it.discountPct||0)/100)).toFixed(2)}</div>
                   {editingNow && (
-                    <div style={{ padding:"10px 12px", textAlign:"center", alignSelf:"center" }}>
+                    <div style={{ padding:"10px 8px", textAlign:"center", alignSelf:"center" }}>
                       <button type="button" className="btn btn-sm remove-item-btn" title="Remove" onClick={()=>onRemove(r.idx)}
-                        style={{ color:"var(--danger)", background:"var(--danger-tint)", border:"none", borderRadius:10, width:28, height:28, padding:0, justifyContent:"center" }}>
+                        style={{ color:"var(--danger)", background:"var(--danger-tint)", border:"none", borderRadius:10, width:28, height:28, padding:0, justifyContent:"center", flexShrink:0 }}>
                         <X size={13}/>
                       </button>
                     </div>
@@ -4865,7 +4865,7 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
         });
         const hasGovItems = blocks.some(b => b.isGov);
         const hasProfItems = blocks.some(b => !b.isGov);
-        const gridCols = editingNow ? "30px 1fr 50px 90px 90px 26px" : "30px 1fr 90px 90px";
+        const gridCols = editingNow ? "30px 1fr 50px 90px 90px 48px" : "30px 1fr 90px 90px";
         const { subtotal: pdfSubtotal, itemDiscountTotal: pdfItemDiscountTotal, discountAmount: pdfDiscountAmount, total: pdfTotal } =
           quoteTotals(src.items, src.orderDiscount, src.orderDiscountType || "amount");
         const pdfSplit = govProfSplit(src.items, q.feeType);
@@ -5114,7 +5114,7 @@ function QuotationTemplateEditor({ state, dispatch, isAdmin }) {
   });
   const hasGovItems = blocks.some(b => b.isGov);
   const hasProfItems = blocks.some(b => !b.isGov);
-  const gridCols = "30px 1fr 50px 90px 90px 26px";
+  const gridCols = "30px 1fr 50px 90px 90px 48px";
   const { subtotal, itemDiscountTotal, discountAmount, total } = quoteTotals(items, orderDiscount, orderDiscountType);
   const split = govProfSplit(items, "Professional Fee");
 
