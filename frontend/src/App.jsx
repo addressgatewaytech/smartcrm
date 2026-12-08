@@ -182,6 +182,17 @@ export const CSS = `
   .agw-table tbody tr:hover { background: #FBFAF7; cursor: pointer; }
   .agw-table tbody tr:last-child td { border-bottom: none; }
 
+  /* HR tabs (Team, Attendance, Payroll, Resigned) — full row/column gridlines plus a tinted header
+     and zebra striping, so a wide table with mixed-height cells (avatar+name flex cells, etc.)
+     always reads as clean rows and columns instead of borders looking broken/uneven. Scoped to
+     .hr-page only, not the rest of the app's tables. */
+  .hr-page .agw-table thead th { background: var(--page); border-bottom: 1px solid var(--hair); }
+  .hr-page .agw-table th, .hr-page .agw-table td { border-right: 1px solid var(--hair); }
+  .hr-page .agw-table th:last-child, .hr-page .agw-table td:last-child { border-right: none; }
+  .hr-page .agw-table tbody tr:last-child td { border-bottom: 1px solid var(--hair); }
+  .hr-page .agw-table tbody tr:nth-child(even) { background: var(--page); }
+  .hr-page .agw-table tbody tr:hover { background: var(--gold-tint); }
+
   .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500;
     padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--hair); background: var(--surface); color: var(--ink); transition: border-color .12s ease, background .12s ease; }
   .btn:hover { border-color: #C9C6BB; }
@@ -9899,7 +9910,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
   const expiringDocsCount = liveEmployees.flatMap(e=>e.docs).filter(d => docState(d.expiry).label !== "Valid").length;
 
   return (
-    <div className={glassTheme ? "theme-glass-page" : undefined}>
+    <div className={`hr-page${glassTheme ? " theme-glass-page" : ""}`}>
       {viewCardFor ? (
         // Same page-swap pattern as CustomersPage -> CustomerDetailModal: opening a profile
         // replaces the list in place, never stacks a modal over whatever's already open.
