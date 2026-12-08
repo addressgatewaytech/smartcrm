@@ -4000,12 +4000,12 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                   </div>
                   {editingNow && (
                     <div style={{ padding:"10px 6px", textAlign:"right", alignSelf:"center" }}>
-                      <input type="number" min={1} style={{ ...inputStyle, textAlign:"right", padding:"9px 6px" }} value={r.it.qty} onChange={e=>onFieldChange(r.idx,"qty",(e.target.value === "" ? "" : Number(e.target.value)))} />
+                      <input type="number" min={1} style={{ ...inputStyle, textAlign:"center", padding:"9px 6px" }} value={r.it.qty} onChange={e=>onFieldChange(r.idx,"qty",(e.target.value === "" ? "" : Number(e.target.value)))} />
                     </div>
                   )}
                   <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums", alignSelf:"center" }}>
                     {editingNow ? (
-                      <input type="number" style={{ ...inputStyle, textAlign:"right" }} value={r.it.price} onChange={e=>onFieldChange(r.idx,"price",(e.target.value === "" ? "" : Number(e.target.value)))} />
+                      <input type="number" style={{ ...inputStyle, textAlign:"center" }} value={r.it.price} onChange={e=>onFieldChange(r.idx,"price",(e.target.value === "" ? "" : Number(e.target.value)))} />
                     ) : Number(r.it.price).toFixed(2)}
                   </div>
                   <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums", alignSelf:"center" }}>{(r.it.qty*r.it.price*(1-(r.it.discountPct||0)/100)).toFixed(2)}</div>
@@ -4060,7 +4060,7 @@ function QuoteTotalsCard({ split, itemDiscountTotal, subtotal, discountAmount, t
               {editingNow ? (
                 <span style={{ display:"inline-flex", alignItems:"center", gap:4 }}>
                   (-) <input type="number" min={0} max={orderDiscountType==="percent" ? 100 : undefined}
-                    style={{ ...inputStyle, width:60, textAlign:"right", display:"inline-block" }} value={orderDiscount||0}
+                    style={{ ...inputStyle, width:60, textAlign:"center", display:"inline-block" }} value={orderDiscount||0}
                     onChange={e=>onDiscountChange(e.target.value === "" ? "" : Number(e.target.value))} />
                   <select value={orderDiscountType||"amount"} onChange={e=>onDiscountTypeChange(e.target.value)}
                     style={{ fontSize:11, border:"1px solid var(--hair)", borderRadius:6, padding:"1px 3px", background:"var(--gold-tint)" }}>
