@@ -3944,7 +3944,7 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                 </div>
               ) : (
                 <div key={r.key} style={{ display:"grid", gridTemplateColumns:gridCols, alignItems:"start", background:r.bg, borderTop:rowBorder }}>
-                  <div style={{ padding:"10px 12px" }}>{r.number}</div>
+                  <div style={{ padding:"10px 12px", alignSelf:"center" }}>{r.number}</div>
                   <div style={{ padding:"10px 12px" }}>
                     {editingNow ? (
                       <>
@@ -3962,18 +3962,18 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                     </>)}
                   </div>
                   {editingNow && (
-                    <div style={{ padding:"10px 12px", textAlign:"right" }}>
+                    <div style={{ padding:"10px 12px", textAlign:"right", alignSelf:"center" }}>
                       <input type="number" min={1} style={{ ...inputStyle, textAlign:"right" }} value={r.it.qty} onChange={e=>onFieldChange(r.idx,"qty",(e.target.value === "" ? "" : Number(e.target.value)))} />
                     </div>
                   )}
-                  <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>
+                  <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums", alignSelf:"center" }}>
                     {editingNow ? (
                       <input type="number" style={{ ...inputStyle, textAlign:"right" }} value={r.it.price} onChange={e=>onFieldChange(r.idx,"price",(e.target.value === "" ? "" : Number(e.target.value)))} />
                     ) : Number(r.it.price).toFixed(2)}
                   </div>
-                  <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{(r.it.qty*r.it.price*(1-(r.it.discountPct||0)/100)).toFixed(2)}</div>
+                  <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums", alignSelf:"center" }}>{(r.it.qty*r.it.price*(1-(r.it.discountPct||0)/100)).toFixed(2)}</div>
                   {editingNow && (
-                    <div style={{ padding:"10px 12px", textAlign:"center" }}>
+                    <div style={{ padding:"10px 12px", textAlign:"center", alignSelf:"center" }}>
                       <button type="button" className="btn btn-sm btn-ghost" style={{color:"var(--danger)", padding:2}} title="Remove" onClick={()=>onRemove(r.idx)}><X size={13}/></button>
                     </div>
                   )}
