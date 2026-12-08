@@ -86,9 +86,17 @@ export function useApiStore(enabled) {
 
   // Attendance is per-employee (no "all attendance" endpoint) — fetch once per employee for
   // a wide date range and merge onto state.employees[].attendance.
+  // allSettled, not all — same reasoning as refresh() above: with Promise.all, one employee's
+  // fetch timing out (a transient blip, more likely here since this fires ~one request per
+  // employee on every load) used to reject the whole batch, silently leaving every employee's
+  // attendance at [] with no error shown — the Attendance grid just looked empty until a full
+  // page reload happened to get lucky. Employees whose fetch failed just keep whatever attendance
+  // they already had instead of being wiped to [].
   const refreshAttendance = useCallback(async (employees) => {
     const from = "2000-01-01", to = "2100-01-01";
-    const withAtt = await Promise.all(employees.map(async (e) => ({ id: e.id, attendance: (await api.hr.attendanceFor(e.id, from, to)).map(mapAttendance) })));
+    const settled = await Promise.allSettled(employees.map(async (e) => ({ id: e.id, attendance: (await api.hr.attendanceFor(e.id, from, to)).map(mapAttendance) })));
+    const withAtt = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
+    settled.forEach((r, i) => { if (r.status === "rejected") console.error(`Failed to load attendance for "${employees[i]?.id}":`, r.reason); });
     setState((s) => ({ ...s, employees: s.employees.map((e) => { const found = withAtt.find((w) => w.id === e.id); return found ? { ...e, attendance: found.attendance } : e; }) }));
   }, []);
 
@@ -99,7 +107,7 @@ export function useApiStore(enabled) {
       setLoading(true);
       try {
         await refresh();
-        setState((s) => { refreshAttendance(s.employees); return s; });
+        setState((s) => { refreshAttendance(s.employees).catch((err) => console.error("Failed to load attendance:", err)); return s; });
       } catch (e) {
         setError(e.message || "Failed to load data");
       } finally {
