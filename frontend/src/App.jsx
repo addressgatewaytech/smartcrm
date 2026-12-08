@@ -767,6 +767,17 @@ function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, pla
     setRect({ top: r.bottom + 4, left: r.left, width: r.width });
   };
 
+  // Auto-grows to fit the full description instead of scrolling its text sideways inside a fixed
+  // single line — a long item description is then always fully visible, wrapped, never clipped.
+  const autosize = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + "px";
+  };
+
+  useEffect(() => { autosize(); if (open) recalc(); }, [value]);
+
   useEffect(() => {
     if (!open) return;
     recalc();
@@ -788,9 +799,11 @@ function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, pla
   const results = (query ? suggestions.filter(s => s.description.toLowerCase().includes(query)) : suggestions).slice(0, 8);
   return (
     <div ref={wrapRef} style={{ position: "relative" }}>
-      <input ref={inputRef} style={style} value={value} placeholder={placeholder} autoComplete="off"
+      <textarea ref={inputRef} rows={1} style={{ ...style, resize: "none", overflow: "hidden", display: "block" }}
+        value={value} placeholder={placeholder}
         onChange={e => { onChange(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)} />
+        onFocus={() => setOpen(true)}
+        onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} />
       {open && results.length > 0 && rect && createPortal(
         <div className="agw-card" style={{ position: "fixed", zIndex: 1000, top: rect.top, left: rect.left, width: rect.width, padding: 6, maxHeight: 220, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
           {results.map((s, i) => (
