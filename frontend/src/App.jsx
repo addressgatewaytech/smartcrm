@@ -739,10 +739,12 @@ const buildItemSuggestions = (quotations, isGov) => {
 
 // Freeform description field with a dropdown of past items (see buildItemSuggestions) filtered
 // as you type — picking one fills description, note and price together instead of just the text,
-// since those three usually travel as a set for a given billed item. The dropdown is portaled to
-// document.body and positioned with fixed coordinates off the input's own bounding box — it sits
-// inside a fee-type block (DOC_CARD) that's deliberately overflow:hidden for its rounded corners,
-// which would otherwise clip (and make unclickable) a plain absolutely-positioned dropdown.
+// since those three usually travel as a set for a given billed item. The dropdown is portaled out
+// of the fee-type block (DOC_CARD is deliberately overflow:hidden for its rounded corners, which
+// would otherwise clip — and make unclickable — a plain absolutely-positioned dropdown), but into
+// the app's own .agw root rather than document.body: .agw is where every themed CSS custom
+// property (--surface, --hair, --ink-soft, ...) is actually defined, so a portal outside it reads
+// those as unset and renders with transparent/default styling instead of the app's real theme.
 function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, placeholder }) {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState(null);
@@ -789,7 +791,7 @@ function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, pla
             </div>
           ))}
         </div>,
-        document.body
+        document.querySelector(".agw") || document.body
       )}
     </div>
   );
