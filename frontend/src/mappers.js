@@ -198,6 +198,11 @@ export const mapTenant = (t) => ({
   payments: (t.payments || []).map(mapTenantPayment),
 });
 
+export const mapCandidate = (c) => ({
+  id: c.id, name: c.name, position: c.position, mobile: c.mobile, email: c.email,
+  status: c.status, createdBy: c.created_by, createdAt: c.created_at,
+});
+
 // Backend returns { [service]: {..., order_discount, footer_note} } — one template per service
 // (Government Fee lines are tagged per-item within the same items array); flatten field names.
 export const mapQuotationTemplates = (raw) => {

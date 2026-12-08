@@ -7,6 +7,7 @@ const { requireRoleOrApprovalTypeDesignation, approverAudience } = require("../u
 const { toQatarTime, OFFICE_START_HOUR, OFFICE_END_HOUR } = require("../utils/officeHours");
 const { calcPayroll } = require("../utils/payrollCalc");
 const { buildPayrollWorkbook } = require("../utils/payrollExcel");
+const { generateEmployeeOnboardingPdf } = require("../utils/employeeOnboardingPdf");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -267,6 +268,110 @@ router.get("/payroll/excel", requireRole(["admin_like"]), async (req, res) => {
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.setHeader("Content-Disposition", `attachment; filename="Payroll-${month}.xlsx"`);
   res.send(buffer);
+});
+
+// --- Employee Onboarding (digital "Employee Details Form") -------------------------------------
+// One row per employee (like employee_salary above). Wire format is snake_case end-to-end — same
+// precedent as /salary and /payroll above: this is a self-contained, locally-fetched admin-ish
+// feature, not part of the app's global store/mappers, so it doesn't need a camelCase translation
+// layer. The column list below drives both the save (INSERT...ON DUPLICATE KEY UPDATE) and the
+// blank-row default used by GET /onboarding/me on first access.
+const ONBOARDING_COLUMNS = [
+  "first_name", "middle_name", "last_name", "father_name", "mother_name", "religion", "gender",
+  "marital_status", "pregnant", "spouse_name", "spouse_dob", "mother_maiden_name",
+  "passport_number", "passport_issue_date", "passport_issue_place", "passport_expiry_date",
+  "visa_status", "visa_sponsorship", "noc_available", "resident_visa_no", "resident_visa_expiry",
+  "qatar_address", "qatar_po_box", "qatar_telephone",
+  "home_address", "home_city", "home_zip", "home_po_box", "home_country", "home_tele_mobile",
+  "dependents", "education", "languages", "computer_skills", "training", "emergency_contacts", "references_json",
+  "criminal_charges", "criminal_charges_detail", "relocation_objection", "relocation_reason",
+  "reference_check_consent", "relatives_at_company", "relatives_detail",
+];
+const ONBOARDING_JSON_COLUMNS = new Set(["dependents", "education", "languages", "computer_skills", "training", "emergency_contacts", "references_json"]);
+
+function onboardingParams(b) {
+  return ONBOARDING_COLUMNS.map((col) => {
+    const v = b[col];
+    if (ONBOARDING_JSON_COLUMNS.has(col)) return JSON.stringify(Array.isArray(v) ? v : []);
+    return v === undefined ? null : v;
+  });
+}
+
+async function saveOnboarding(userId, body) {
+  const cols = ["user_id", ...ONBOARDING_COLUMNS];
+  const placeholders = cols.map(() => "?").join(",");
+  const updateClause = ONBOARDING_COLUMNS.map((c) => `${c}=VALUES(${c})`).join(", ");
+  await query(
+    `INSERT INTO employee_onboarding (${cols.join(",")}) VALUES (${placeholders})
+     ON DUPLICATE KEY UPDATE ${updateClause}`,
+    [userId, ...onboardingParams(body)]
+  );
+}
+
+router.get("/onboarding/me", async (req, res) => {
+  const [row] = await query("SELECT * FROM employee_onboarding WHERE user_id = ?", [req.user.id]);
+  res.json(row || { user_id: req.user.id, status: "Draft" });
+});
+
+router.patch("/onboarding/me", async (req, res) => {
+  const [existing] = await query("SELECT status FROM employee_onboarding WHERE user_id = ?", [req.user.id]);
+  if (existing && !["Draft", "Rejected"].includes(existing.status)) {
+    return res.status(400).json({ error: "This form can't be edited once submitted." });
+  }
+  await saveOnboarding(req.user.id, req.body);
+  res.json({ ok: true });
+});
+
+router.post("/onboarding/me/submit", async (req, res) => {
+  const [existing] = await query("SELECT status FROM employee_onboarding WHERE user_id = ?", [req.user.id]);
+  if (existing && !["Draft", "Rejected"].includes(existing.status)) {
+    return res.status(400).json({ error: "This form has already been submitted." });
+  }
+  await query(
+    `UPDATE employee_onboarding SET status='Submitted', submitted_at=NOW(), decided_by=NULL, decided_at=NULL, rejection_reason=NULL WHERE user_id = ?`,
+    [req.user.id]
+  );
+  const audience = await approverAudience("employee_onboarding", ["super_admin", "admin", "admin_exec", "hr"]);
+  await query("INSERT INTO notifications (id, type, title, body, audience) VALUES (?, 'approval', ?, ?, ?)",
+    [nextId("NT"), "Onboarding form submitted", `${req.user.id} submitted their Employee Details Form for review.`, JSON.stringify(audience)]);
+  res.json({ ok: true });
+});
+
+router.get("/onboarding", requireRole(["admin_like", "hr"]), async (req, res) => {
+  const rows = await query(
+    `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, eo.status, eo.submitted_at, eo.decided_at
+     FROM users u LEFT JOIN employee_onboarding eo ON eo.user_id = u.id
+     WHERE u.active = 1 AND u.list_as_employee = 1 ORDER BY u.name`
+  );
+  res.json(rows);
+});
+
+router.get("/onboarding/:userId", requireRole(["admin_like", "hr"]), async (req, res) => {
+  const [row] = await query("SELECT * FROM employee_onboarding WHERE user_id = ?", [req.params.userId]);
+  res.json(row || { user_id: req.params.userId, status: "Draft" });
+});
+
+router.patch("/onboarding/:userId", requireRole(["admin_like", "hr"]), async (req, res) => {
+  await saveOnboarding(req.params.userId, req.body);
+  res.json({ ok: true });
+});
+
+router.post("/onboarding/:userId/decide", requireRoleOrApprovalTypeDesignation(["admin_like", "hr"], "employee_onboarding"), async (req, res) => {
+  const { status, rejectionReason } = req.body; // Approved | Rejected
+  await query(
+    "UPDATE employee_onboarding SET status=?, decided_by=?, decided_at=NOW(), rejection_reason=? WHERE user_id=?",
+    [status, req.user.id, status === "Rejected" ? (rejectionReason || null) : null, req.params.userId]
+  );
+  res.json({ ok: true });
+});
+
+router.get("/onboarding/:userId/pdf", async (req, res) => {
+  const isAdmin = isHrAdmin(req.user.roles);
+  if (!isAdmin && req.user.id !== req.params.userId) return res.status(403).json({ error: "Not allowed" });
+  const [form] = await query("SELECT * FROM employee_onboarding WHERE user_id = ?", [req.params.userId]);
+  if (!form || form.status !== "Approved") return res.status(400).json({ error: "This form hasn't been approved yet." });
+  const [emp] = await query("SELECT name, emp_code, designation, photo_data, photo_mime FROM users WHERE id = ?", [req.params.userId]);
+  generateEmployeeOnboardingPdf(form, emp, res);
 });
 
 module.exports = router;

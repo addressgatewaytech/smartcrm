@@ -5,7 +5,7 @@ import {
   mapNotification, mapDataRecord, mapDataSettings, mapDataActivity, mapExportHistoryEntry, mapSubscriptionPlans,
   mapSubscription, mapQuotationTemplates, mapLeaveRequest, mapPunchRequest, mapAttendance,
   mapAppSettings, mapTask, mapTodo, mapTaskTemplate, mapSalesTaskDef, mapSalesTaskLog, mapItemCatalogEntry,
-  mapCheque, mapCompanySoftwareSubscription, mapEmailTemplate, mapTenant,
+  mapCheque, mapCompanySoftwareSubscription, mapEmailTemplate, mapTenant, mapCandidate,
 } from "./mappers";
 
 const emptyState = () => ({
@@ -13,7 +13,7 @@ const emptyState = () => ({
   salesOrders: [], invoices: [], jobCards: [], tasks: [], todos: [], notifications: [], quotationTemplates: {},
   taskTemplates: [], salesTaskDefs: [], salesTaskLogs: [],
   checklistTemplates: {}, myIncentiveLines: [], incentiveLines: [], incentiveSettings: [], incentivePlans: [], leaveRequests: [], punchRequests: [],
-  subscriptionPlans: {}, subscriptions: [], cheques: [], companySoftwareSubscriptions: [], tenants: [],
+  subscriptionPlans: {}, subscriptions: [], cheques: [], companySoftwareSubscriptions: [], tenants: [], candidates: [],
   dataRecords: [], dataExportHistory: [], dataUserActivity: [],
   dataSettings: { dailyEmailTarget: 10, dailyWhatsappTarget: 10, dailyCallTarget: 10, emailIntervalMinutes: 5, whatsappIntervalMinutes: 10, recyclingEnabled: true, recyclingDays: 30, emailTemplate: { subject: "", body: "" }, whatsappTemplate: { body: "" } },
   appSettings: { emailNotificationsEnabled: true },
@@ -63,6 +63,7 @@ export function useApiStore(enabled) {
       cheques: async () => ({ cheques: (await api.companyFinance.cheques()).map(mapCheque) }),
       companySoftwareSubscriptions: async () => ({ companySoftwareSubscriptions: (await api.companyFinance.softwareSubscriptions()).map(mapCompanySoftwareSubscription) }),
       tenants: async () => ({ tenants: (await api.tenants.list()).map(mapTenant) }),
+      candidates: async () => ({ candidates: (await api.candidates.list()).map(mapCandidate) }),
       subscriptions: async () => ({ subscriptions: (await api.subscriptions.list()).map(mapSubscription) }),
       dataRecords: async () => ({ dataRecords: (await api.dataManager.list()).map(mapDataRecord) }),
       dataExportHistory: async () => ({ dataExportHistory: (await api.dataManager.exportHistory()).map(mapExportHistoryEntry) }),
@@ -235,6 +236,9 @@ export function useApiStore(enabled) {
       case "DELETE_TENANT_PAYMENT_MONTH": await api.tenants.removePaymentMonth(action.tenantId, action.paymentId); return refresh(["tenants"]);
       case "MARK_TENANT_CHEQUE_DEPOSITED": await api.tenants.markDeposited(action.tenantId, action.paymentId); return refresh(["tenants"]);
       case "REMIND_TENANT_CHEQUE_DEPOSIT": await api.tenants.remindDeposit(action.tenantId, action.paymentId); return refresh(["notifications"]);
+      case "ADD_CANDIDATE": { const r = await api.candidates.create(action.payload); await refresh(["candidates"]); return r; }
+      case "UPDATE_CANDIDATE_STATUS": await api.candidates.update(action.id, { status: action.status }); return refresh(["candidates"]);
+      case "DELETE_CANDIDATE": await api.candidates.remove(action.id); return refresh(["candidates"]);
 
       // --- KYC docs --------------------------------------------------------------------------
       case "ADD_KYC_DOC": await api.customers.addDoc(action.customerId, action.doc); return refresh(["customers"]);

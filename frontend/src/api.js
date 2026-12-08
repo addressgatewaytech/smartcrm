@@ -355,6 +355,12 @@ export const api = {
       return res.blob();
     },
   },
+  candidates: {
+    list: () => get("/candidates"),
+    create: (payload) => post("/candidates", payload),
+    update: (id, payload) => patch(`/candidates/${id}`, payload),
+    remove: (id) => del(`/candidates/${id}`),
+  },
   hr: {
     markAttendance: (userId, date, status) => post("/hr/attendance/mark", { userId, date, status }),
     attendanceFor: (userId, from, to) => get(`/hr/attendance/${userId}?from=${from || ""}&to=${to || ""}`),
@@ -380,6 +386,21 @@ export const api = {
       if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
       const res = await fetch(`/api/hr/payroll/excel?month=${month}`, { headers, cache: "no-store" });
       if (!res.ok) throw new ApiError("Failed to generate the payroll report", res.status);
+      return res.blob();
+    },
+    myOnboarding: () => get("/hr/onboarding/me"),
+    saveMyOnboarding: (payload) => patch("/hr/onboarding/me", payload),
+    submitMyOnboarding: () => post("/hr/onboarding/me/submit"),
+    onboardingList: () => get("/hr/onboarding"),
+    onboardingFor: (userId) => get(`/hr/onboarding/${userId}`),
+    saveOnboardingFor: (userId, payload) => patch(`/hr/onboarding/${userId}`, payload),
+    decideOnboarding: (userId, status, rejectionReason) => post(`/hr/onboarding/${userId}/decide`, { status, rejectionReason }),
+    // Same fetch-blob pattern as quotations.downloadPdf, since a plain <a href> can't send Bearer auth.
+    onboardingPdf: async (userId) => {
+      const headers = {};
+      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+      const res = await fetch(`/api/hr/onboarding/${userId}/pdf`, { headers, cache: "no-store" });
+      if (!res.ok) throw new ApiError("Failed to generate the PDF", res.status);
       return res.blob();
     },
   },

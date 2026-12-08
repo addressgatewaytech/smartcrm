@@ -10,7 +10,8 @@ import {
   UserPlus, ShieldCheck, Ban, Clock, ArrowRight, Search, Mail, Phone,
   BadgeCheck, CalendarClock, Briefcase, Copy, Files, Link2, Pencil, Trash2, Repeat, BarChart3, Download, MoreHorizontal, ChevronsLeft, ChevronsRight, Camera, Star,
   Database, Upload, MessageCircle, ArchiveX, Settings as SettingsIcon,
-  Sun, Moon, BookOpen, Award, Landmark, Presentation, ExternalLink, KeyRound, BellOff, Maximize2, Eye, Sparkles, Fingerprint, ChevronLeft, SlidersHorizontal
+  Sun, Moon, BookOpen, Award, Landmark, Presentation, ExternalLink, KeyRound, BellOff, Maximize2, Eye, Sparkles, Fingerprint, ChevronLeft, SlidersHorizontal,
+  ClipboardCheck, UserSearch
 } from "lucide-react";
 import { money, fmtDate, fmtDateDMY, Stamp, statusTone, Rail, DonutChart, LineChart, BarChart, SalesPersonBars, ProgressRing, progressColor, Modal, Empty, ConfirmModal, RowActions, exportCSV, usePagination, PaginationBar, TableScrollHint, useConfirm, ADMIN_LIKE, ROLE_LABEL, isSalesRole, isAssignable } from "./ui.jsx";
 import { todayStr as salesTaskToday, firstOfWeekStr, firstOfMonthStr, userTaskSnapshot, dailyCompletionColor } from "./salesTasksHelpers";
@@ -21,6 +22,7 @@ import { AttendanceSignButton, AttendancePage } from "./pages/attendance.jsx";
 import { LeadAssignmentManagerPage } from "./pages/leadAssignment.jsx";
 import { OnboardingFormTab, PublicOnboardingPage } from "./pages/onboardingForm.jsx";
 import { EmailCampaignsTab, BulkEmailTemplateCard } from "./pages/emailCampaigns.jsx";
+import { EmployeeOnboardingTab, EmployeeOnboardingListPage } from "./pages/employeeOnboarding.jsx";
 
 /* ---------------------------------------------------------------------- */
 /* DESIGN TOKENS                                                          */
@@ -1314,6 +1316,8 @@ const NAV = [
     { key: "hr", label: "HR", icon: Briefcase, roles: "all" },
     { key: "attendance", label: "Attendance", icon: Clock, roles: "all" },
     { key: "knowledgeBase", label: "Knowledge Base", icon: BookOpen, roles: "all" },
+    { key: "employeeOnboarding", label: "Employee Onboarding", icon: ClipboardCheck, roles: "all" },
+    { key: "recruitment", label: "Recruitment", icon: UserSearch, roles: [...ADMIN_LIKE,"hr"] },
     { key: "users", label: "Users & Roles", icon: UserCog, roles: ["super_admin","admin"] },
   ]},
   { group: "Data Manager", items: [
@@ -2100,6 +2104,8 @@ export default function App() {
             {page === "attendance" && <AttendancePage {...ctx} />}
             {page === "leadAssignment" && <LeadAssignmentManagerPage {...ctx} />}
             {page === "knowledgeBase" && <KnowledgeBasePage glassTheme={glassTheme} />}
+            {page === "employeeOnboarding" && <EmployeeOnboardingNavPage {...ctx} />}
+            {page === "recruitment" && <RecruitmentPage {...ctx} />}
             {page === "activityFinder" && <ActivityFinderPage glassTheme={glassTheme} />}
             {page === "users" && <UsersPage {...ctx} />}
             {page === "templates" && <TemplatesPage {...ctx} />}
@@ -8234,6 +8240,88 @@ function NewTenantModal({ dispatch, onClose }) {
   );
 }
 
+const CANDIDATE_STATUSES = ["Interview Scheduled", "Shortlisted", "Rejected", "Hired"];
+
+// Recruitment — a simple candidate list with a per-row status dropdown (not Kanban), per what was
+// actually asked for. Modeled on TenantManagementPage/NewTenantModal above.
+function RecruitmentPage({ state, dispatch }) {
+  const [showNew, setShowNew] = useState(false);
+  const [removeCandidate, setRemoveCandidate] = useState(null);
+  const candidates = state.candidates;
+  const pg = usePagination(candidates);
+
+  return (
+    <div>
+      <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:14 }}>
+        <button className="btn btn-primary" onClick={()=>setShowNew(true)}><Plus size={15}/> Add candidate</button>
+      </div>
+      <div className="agw-card" style={{ padding:0 }}>
+        {candidates.length === 0 ? <Empty icon={UserSearch} text="No candidates added yet." /> : (
+          <div style={{ overflowX:"auto" }}>
+          <table className="agw-table">
+            <thead><tr><th>#</th><th>Name</th><th>Position</th><th>Mobile</th><th>Email</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {pg.pageRows.map((c, i) => (
+                <tr key={c.id}>
+                  <td className="mono" style={{ fontSize:12, color:"var(--ink-soft)" }}>{pg.start + i + 1}</td>
+                  <td>{c.name}</td>
+                  <td style={{ fontSize:12.5 }}>{c.position || "—"}</td>
+                  <td className="mono" style={{ fontSize:12 }}>{c.mobile || "—"}</td>
+                  <td style={{ fontSize:12.5 }}>{c.email || "—"}</td>
+                  <td>
+                    <select value={c.status} onChange={e=>dispatch({type:"UPDATE_CANDIDATE_STATUS", id:c.id, status:e.target.value})}
+                      style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:20, padding:"4px 8px", background:"var(--page)" }}>
+                      {CANDIDATE_STATUSES.map(s=><option key={s}>{s}</option>)}
+                    </select>
+                  </td>
+                  <td><RowActions onRemove={()=>setRemoveCandidate(c)} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        )}
+        <PaginationBar {...pg} />
+      </div>
+      {showNew && <NewCandidateModal dispatch={dispatch} onClose={()=>setShowNew(false)} />}
+      {removeCandidate && <ConfirmModal title={`Remove ${removeCandidate.name}?`} body="This permanently deletes this candidate's record. This can't be undone."
+        onConfirm={()=>dispatch({type:"DELETE_CANDIDATE", id:removeCandidate.id})} onClose={()=>setRemoveCandidate(null)} />}
+    </div>
+  );
+}
+
+function NewCandidateModal({ dispatch, onClose }) {
+  const [form, setForm] = useState({ name:"", position:"", mobile:"", email:"" });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const save = async () => {
+    setSaving(true); setSaveError("");
+    try {
+      await dispatch({ type:"ADD_CANDIDATE", payload: form });
+      onClose();
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't save — please try again.");
+    } finally { setSaving(false); }
+  };
+  return (
+    <Modal title="Add candidate" onClose={onClose}>
+      <div className="row2">
+        <div className="field"><label>Name</label><input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} autoFocus /></div>
+        <div className="field"><label>Position</label><input value={form.position} onChange={e=>setForm({...form,position:e.target.value})} /></div>
+      </div>
+      <div className="row2">
+        <div className="field"><label>Mobile</label><input value={form.mobile} onChange={e=>setForm({...form,mobile:e.target.value})} /></div>
+        <div className="field"><label>Email</label><input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} /></div>
+      </div>
+      {saveError && <div className="side-note" style={{color:"var(--danger)"}}><AlertTriangle size={13} style={{verticalAlign:-2,marginRight:4}}/>{saveError}</div>}
+      <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:16}}>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={saving || !form.name.trim()} onClick={save}>{saving ? "Saving…" : "Add"}</button>
+      </div>
+    </Modal>
+  );
+}
+
 function TenantDetailModal({ tenant: t, dispatch, isAdmin, onClose }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ room:t.room, tenantName:t.tenantName, contact:t.contact||"", phone:t.phone||"", monthlyRent:t.monthlyRent, status:t.status, notes:t.notes||"" });
@@ -11018,6 +11106,41 @@ function ResignedEmployeesPage() {
   );
 }
 
+// Thin wrapper for the top-level "Employee Onboarding" nav item — an admin/HR user sees the
+// aggregate list and can open any employee's form; everyone else is routed straight into their
+// own Onboarding tab (same role-based content-flip HrPage already uses for "Leave requests" vs
+// "My leave requests").
+function EmployeeOnboardingNavPage({ state, dispatch, role, userId }) {
+  const isAdmin = ADMIN_LIKE.includes(role) || role === "hr";
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(isAdmin);
+  const [openId, setOpenId] = useState(null);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    setLoading(true);
+    api.hr.onboardingList().then(setRows).finally(() => setLoading(false));
+  }, [isAdmin]);
+
+  if (!isAdmin) {
+    const me = state.employees.find(e => e.id === userId);
+    return me ? <EmployeeOnboardingTab dispatch={dispatch} employee={me} isAdmin={false} userId={userId} /> : null;
+  }
+
+  if (openId) {
+    const emp = state.employees.find(e => e.id === openId);
+    if (!emp) return null;
+    return (
+      <div>
+        <button className="btn btn-sm btn-ghost" onClick={()=>setOpenId(null)} style={{ paddingLeft:4, marginBottom:12 }}><ChevronLeft size={14}/> Back to list</button>
+        <EmployeeOnboardingTab dispatch={dispatch} employee={emp} isAdmin userId={userId} />
+      </div>
+    );
+  }
+
+  return <EmployeeOnboardingListPage rows={rows} loading={loading} onOpen={setOpenId} />;
+}
+
 // Full employee profile page — same page-swap pattern as CustomerDetailModal (tabbed, full-width,
 // own "Back" button), consolidating what used to be scattered across the small EmployeeHrCard
 // card, EditHrDetailsModal, StaffDocsModal and the Leave/Punch tabs into one place for one person.
@@ -11095,6 +11218,7 @@ function EmployeeDetailPage({ e, state, dispatch, isAdmin, isAdminLikeRole, user
           <button className={`tab ${profileTab==="attendance"?"active":""}`} onClick={()=>setProfileTab("attendance")}>Attendance</button>
           <button className={`tab ${profileTab==="leave"?"active":""}`} onClick={()=>setProfileTab("leave")}>Leave requests</button>
           <button className={`tab ${profileTab==="punch"?"active":""}`} onClick={()=>setProfileTab("punch")}>Punch requests</button>
+          <button className={`tab ${profileTab==="onboarding"?"active":""}`} onClick={()=>setProfileTab("onboarding")}>Onboarding</button>
           {isAdminLikeRole && <button className={`tab ${profileTab==="salary"?"active":""}`} onClick={()=>setProfileTab("salary")}>Salary</button>}
         </div>
         <div style={{ display:"flex", gap:8 }}>
@@ -11263,6 +11387,10 @@ function EmployeeDetailPage({ e, state, dispatch, isAdmin, isAdminLikeRole, user
             </tbody>
           </table>
         </div>
+      )}
+
+      {profileTab === "onboarding" && (
+        <EmployeeOnboardingTab dispatch={dispatch} employee={e} isAdmin={isAdmin} userId={userId} />
       )}
 
       {profileTab === "salary" && isAdminLikeRole && (

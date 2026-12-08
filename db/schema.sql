@@ -130,6 +130,69 @@ CREATE TABLE IF NOT EXISTS employee_salary (
   FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+-- Digital version of the company's paper "Employee Details Form" — one row per employee (like
+-- employee_salary above), editable while Draft/Rejected, reviewed/approved by an admin before the
+-- matching PDF (src/utils/employeeOnboardingPdf.js) becomes downloadable for a physical
+-- employee+manager signature. Repeating sections are JSON columns, same convention as
+-- onboarding_forms' companyNames/activities/partners/visas — these are never filtered/reported on
+-- independently, just rendered back into the form/PDF. The employee's photo isn't duplicated here;
+-- both the profile page and the PDF read the existing users.photo_data.
+CREATE TABLE IF NOT EXISTS employee_onboarding (
+  user_id                  VARCHAR(20) PRIMARY KEY,
+  first_name               VARCHAR(100),
+  middle_name              VARCHAR(100),
+  last_name                VARCHAR(100),
+  father_name              VARCHAR(150),
+  mother_name              VARCHAR(150),
+  religion                 VARCHAR(50),
+  gender                   ENUM('Male','Female'),
+  marital_status           ENUM('Single','Married'),
+  pregnant                 ENUM('Yes','No'),
+  spouse_name              VARCHAR(150),
+  spouse_dob               DATE,
+  mother_maiden_name       VARCHAR(150),
+  passport_number          VARCHAR(50),
+  passport_issue_date      DATE,
+  passport_issue_place     VARCHAR(100),
+  passport_expiry_date     DATE,
+  visa_status              ENUM('Visit/Tourist','Resident'),
+  visa_sponsorship         VARCHAR(100),
+  noc_available            ENUM('Yes','No'),
+  resident_visa_no         VARCHAR(50),
+  resident_visa_expiry     DATE,
+  qatar_address            VARCHAR(255),
+  qatar_po_box             VARCHAR(50),
+  qatar_telephone          VARCHAR(30),
+  home_address             VARCHAR(255),
+  home_city                VARCHAR(100),
+  home_zip                 VARCHAR(20),
+  home_po_box              VARCHAR(50),
+  home_country             VARCHAR(100),
+  home_tele_mobile         VARCHAR(30),
+  dependents               JSON,   -- [{name, relationship, dob, occupation}]
+  education                JSON,   -- [{school, placeCountry, fromYear, toYear, certificate, specialization}]
+  languages                JSON,   -- [{language, understand, write, speak}] (Fair/Good/Excellent each)
+  computer_skills          JSON,   -- [{program, level}] (Fair/Proficient/Highly Proficient)
+  training                 JSON,   -- [{course, conductedBy, fromDate, toDate, description}]
+  emergency_contacts       JSON,   -- [{name, relationship, address, contactNumber}]
+  references_json          JSON,   -- [{name, contactNo, email, relationship}]
+  criminal_charges         ENUM('Yes','No'),
+  criminal_charges_detail  TEXT,
+  relocation_objection     ENUM('Yes','No'),
+  relocation_reason        TEXT,
+  reference_check_consent  ENUM('Yes','No'),
+  relatives_at_company     ENUM('Yes','No'),
+  relatives_detail         TEXT,
+  status                   ENUM('Draft','Submitted','Approved','Rejected') NOT NULL DEFAULT 'Draft',
+  submitted_at             TIMESTAMP NULL,
+  decided_by               VARCHAR(20),
+  decided_at               TIMESTAMP NULL,
+  rejection_reason         TEXT,
+  updated_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS leave_requests (
   id           VARCHAR(20) PRIMARY KEY,
   user_id      VARCHAR(20) NOT NULL,
@@ -1141,6 +1204,22 @@ CREATE TABLE IF NOT EXISTS incentive_lines (
   FOREIGN KEY (verified_by) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_incentive_salesperson (salesperson_id, status),
   INDEX idx_incentive_status (status)
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------------
+-- RECRUITMENT (simple candidate pipeline — a plain status list, not a Kanban; see
+-- src/routes/candidates.routes.js and frontend/src/App.jsx's RecruitmentPage)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS candidates (
+  id          VARCHAR(20) PRIMARY KEY,
+  name        VARCHAR(150) NOT NULL,
+  position    VARCHAR(150),
+  mobile      VARCHAR(30),
+  email       VARCHAR(190),
+  status      ENUM('Interview Scheduled','Shortlisted','Rejected','Hired') NOT NULL DEFAULT 'Interview Scheduled',
+  created_by  VARCHAR(20),
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 SET FOREIGN_KEY_CHECKS = 1;
