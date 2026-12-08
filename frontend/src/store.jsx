@@ -238,6 +238,7 @@ export function useApiStore(enabled) {
       case "REMIND_TENANT_CHEQUE_DEPOSIT": await api.tenants.remindDeposit(action.tenantId, action.paymentId); return refresh(["notifications"]);
       case "ADD_CANDIDATE": { const r = await api.candidates.create(action.payload); await refresh(["candidates"]); return r; }
       case "UPDATE_CANDIDATE_STATUS": await api.candidates.update(action.id, { status: action.status }); return refresh(["candidates"]);
+      case "UPDATE_CANDIDATE": await api.candidates.update(action.id, action.payload); return refresh(["candidates"]);
       case "DELETE_CANDIDATE": await api.candidates.remove(action.id); return refresh(["candidates"]);
 
       // --- KYC docs --------------------------------------------------------------------------

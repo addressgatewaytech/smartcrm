@@ -8250,6 +8250,7 @@ const CANDIDATE_STATUSES = ["Interview Scheduled", "Shortlisted", "Rejected", "H
 // actually asked for. Modeled on TenantManagementPage/NewTenantModal above.
 function RecruitmentPage({ state, dispatch }) {
   const [showNew, setShowNew] = useState(false);
+  const [editCandidate, setEditCandidate] = useState(null);
   const [removeCandidate, setRemoveCandidate] = useState(null);
   const candidates = state.candidates;
   const pg = usePagination(candidates);
@@ -8278,7 +8279,7 @@ function RecruitmentPage({ state, dispatch }) {
                       {CANDIDATE_STATUSES.map(s=><option key={s}>{s}</option>)}
                     </select>
                   </td>
-                  <td><RowActions onRemove={()=>setRemoveCandidate(c)} /></td>
+                  <td><RowActions onEdit={()=>setEditCandidate(c)} onRemove={()=>setRemoveCandidate(c)} /></td>
                 </tr>
               ))}
             </tbody>
@@ -8287,28 +8288,31 @@ function RecruitmentPage({ state, dispatch }) {
         )}
         <PaginationBar {...pg} />
       </div>
-      {showNew && <NewCandidateModal dispatch={dispatch} onClose={()=>setShowNew(false)} />}
+      {showNew && <CandidateModal dispatch={dispatch} onClose={()=>setShowNew(false)} />}
+      {editCandidate && <CandidateModal dispatch={dispatch} candidate={editCandidate} onClose={()=>setEditCandidate(null)} />}
       {removeCandidate && <ConfirmModal title={`Remove ${removeCandidate.name}?`} body="This permanently deletes this candidate's record. This can't be undone."
         onConfirm={()=>dispatch({type:"DELETE_CANDIDATE", id:removeCandidate.id})} onClose={()=>setRemoveCandidate(null)} />}
     </div>
   );
 }
 
-function NewCandidateModal({ dispatch, onClose }) {
-  const [form, setForm] = useState({ name:"", position:"", mobile:"", email:"" });
+function CandidateModal({ dispatch, candidate, onClose }) {
+  const isEdit = !!candidate;
+  const [form, setForm] = useState(candidate ? { name:candidate.name, position:candidate.position||"", mobile:candidate.mobile||"", email:candidate.email||"" } : { name:"", position:"", mobile:"", email:"" });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const save = async () => {
     setSaving(true); setSaveError("");
     try {
-      await dispatch({ type:"ADD_CANDIDATE", payload: form });
+      if (isEdit) await dispatch({ type:"UPDATE_CANDIDATE", id:candidate.id, payload: form });
+      else await dispatch({ type:"ADD_CANDIDATE", payload: form });
       onClose();
     } catch (err) {
       setSaveError(err instanceof ApiError ? err.message : "Couldn't save — please try again.");
     } finally { setSaving(false); }
   };
   return (
-    <Modal title="Add candidate" onClose={onClose}>
+    <Modal title={isEdit ? "Edit candidate" : "Add candidate"} onClose={onClose}>
       <div className="row2">
         <div className="field"><label>Name</label><input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} autoFocus /></div>
         <div className="field"><label>Position</label><input value={form.position} onChange={e=>setForm({...form,position:e.target.value})} /></div>
@@ -8320,7 +8324,7 @@ function NewCandidateModal({ dispatch, onClose }) {
       {saveError && <div className="side-note" style={{color:"var(--danger)"}}><AlertTriangle size={13} style={{verticalAlign:-2,marginRight:4}}/>{saveError}</div>}
       <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:16}}>
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" disabled={saving || !form.name.trim()} onClick={save}>{saving ? "Saving…" : "Add"}</button>
+        <button className="btn btn-primary" disabled={saving || !form.name.trim()} onClick={save}>{saving ? "Saving…" : isEdit ? "Save" : "Add"}</button>
       </div>
     </Modal>
   );
