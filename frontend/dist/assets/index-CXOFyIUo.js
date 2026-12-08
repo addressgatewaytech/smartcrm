@@ -343,6 +343,10 @@ EOD`}return{to_workbook:r,to_sheet:n,from_sheet:o}})(),ho=(function(){function e
   .modal div:has(> table) { overflow-x: auto; }
   .doc-paper { border: 1px solid var(--hair); border-radius: var(--radius-sm); padding: 32px 36px; background: #fff; overflow-x: auto;
     font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif; }
+  /* IBM Plex Mono's "0" glyph has a dot through it by default (meant to disambiguate 0 from O in
+     code) — looks like a stray mark rather than a normal zero in a plain money amount, so amounts
+     inside the quotation document use the document's own font instead of the app-wide .mono one. */
+  .doc-paper .mono { font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif; }
   /* Visual edit's fields used to be a flat dashed underline flush against the page — looked like a
      stray formatting artifact rather than something you could click into. Soft-UI treatment instead
      of a hard outline: no visible border, a gently rounded card sitting on a soft shadow so it reads
