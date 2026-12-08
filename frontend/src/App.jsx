@@ -236,6 +236,14 @@ export const CSS = `
      width on a narrow screen. */
   .modal div:has(> table) { overflow-x: auto; }
   .doc-paper { border: 1px solid var(--hair); border-radius: var(--radius-sm); padding: 32px 36px; background: #fff; overflow-x: auto; }
+  /* Visual edit's fields used to be a flat dashed underline flush against the page — looked like a
+     stray formatting artifact rather than something you could click into. A real bordered, rounded
+     field (still tinted gold so it reads as "editable" against the plain document text around it)
+     plus a focus ring makes it unmistakably an input and gives editing a far less dated feel. */
+  .doc-paper input, .doc-paper textarea { border: 1px solid var(--gold); border-radius: 8px; background: var(--gold-tint);
+    padding: 7px 9px; transition: box-shadow .12s ease, border-color .12s ease; }
+  .doc-paper input:focus, .doc-paper textarea:focus { outline: none; border-color: var(--gold-dark); box-shadow: 0 0 0 3px rgba(232,121,30,.18); }
+  .doc-paper input::placeholder, .doc-paper textarea::placeholder { color: var(--ink-soft); opacity: .7; }
 
   /* Floating "more to see" affordance injected by TableScrollHint (ui.jsx) over any wide table
      that's actually overflowing on a small screen — pulses so it's not just another static icon
@@ -4811,7 +4819,7 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
           it directly into an editable form in place (no separate "current view" any more). */}
       {(() => {
         const themeColors = QUOTE_THEMES[src.theme] || QUOTE_THEMES.charcoal;
-        const inputStyle = { border:"none", borderBottom:"1px dashed var(--hair)", background:"var(--gold-tint)", font:"inherit", color:"inherit", padding:"1px 2px", width:"100%" };
+        const inputStyle = { font:"inherit", color:"inherit", width:"100%" };
 
         // Grouped into one card per contiguous fee-type run (normally exactly two: Government Fee,
         // then Professional Fee — see addItem below, which keeps new items contiguous with their
@@ -4943,14 +4951,14 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
               <div style={{ marginBottom:22, paddingTop:16, borderTop:"1px solid var(--hair)" }}>
                 <div style={{ fontSize:12, color:"var(--ink-soft)", marginBottom:6 }}>Notes</div>
                 {editingNow ? (
-                  <textarea rows={4} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:12 }} value={src.notes} onChange={e=>updDraft("notes", e.target.value)} placeholder="One line per note" />
+                  <textarea rows={4} style={{ ...inputStyle, fontSize:12 }} value={src.notes} onChange={e=>updDraft("notes", e.target.value)} placeholder="One line per note" />
                 ) : noteLines.map((n,i)=><div key={i} style={{ fontSize:12, lineHeight:1.7 }}>{n}</div>)}
               </div>
             )}
 
             <div style={{ fontSize:10.5, color:"var(--ink-soft)", borderTop:"1px solid var(--hair)", paddingTop:10 }}>
               {editingNow ? (
-                <textarea rows={2} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:10.5 }} value={src.footerNote || ""} onChange={e=>updDraft("footerNote", e.target.value)} placeholder={DEFAULT_FOOTER_NOTE} />
+                <textarea rows={2} style={{ ...inputStyle, fontSize:10.5 }} value={src.footerNote || ""} onChange={e=>updDraft("footerNote", e.target.value)} placeholder={DEFAULT_FOOTER_NOTE} />
               ) : (src.footerNote || DEFAULT_FOOTER_NOTE)}
             </div>
           </div>
@@ -4960,7 +4968,7 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
               <div style={{ marginBottom:24 }}>
                 <div className="disp" style={{ fontSize:14, fontWeight:500, marginBottom:10, color:themeColors.heading }}>Terms & Conditions</div>
                 {editingNow ? (
-                  <textarea rows={5} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:12 }} value={src.terms} onChange={e=>updDraft("terms", e.target.value)} placeholder="One term per line — numbered automatically" />
+                  <textarea rows={5} style={{ ...inputStyle, fontSize:12 }} value={src.terms} onChange={e=>updDraft("terms", e.target.value)} placeholder="One term per line — numbered automatically" />
                 ) : (
                   <ol style={{ margin:0, paddingLeft:18, fontSize:12, lineHeight:1.9 }}>
                     {termLines.map((t,i)=><li key={i}>{t}</li>)}
@@ -4972,7 +4980,7 @@ function QuoteDetailModal({ quotation: q, state, dispatch, role, userId, custome
             <div style={{ marginBottom:24 }}>
               <div className="disp" style={{ fontSize:14, fontWeight:500, marginBottom:8, color:themeColors.heading }}>Bank Account Details</div>
               {editingNow ? (
-                <textarea rows={4} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:12 }} value={src.bank} onChange={e=>updDraft("bank", e.target.value)} placeholder={DEFAULT_BANK} />
+                <textarea rows={4} style={{ ...inputStyle, fontSize:12 }} value={src.bank} onChange={e=>updDraft("bank", e.target.value)} placeholder={DEFAULT_BANK} />
               ) : (
                 <div style={{ fontSize:12, lineHeight:1.8 }}>
                   {(src.bank || DEFAULT_BANK).split("\n").map((line,i)=><React.Fragment key={i}>{line}<br/></React.Fragment>)}
@@ -5067,7 +5075,7 @@ function QuotationTemplateEditor({ state, dispatch, isAdmin }) {
   // state to protect — it's only ever a working draft for the next quotation built from it.
   const themeColors = QUOTE_THEMES.charcoal; // templates carry no theme of their own — every new
   // quotation built from one starts on the standard theme, same as the Quote Builder's own default.
-  const inputStyle = { border:"none", borderBottom:"1px dashed var(--hair)", background:"var(--gold-tint)", font:"inherit", color:"inherit", padding:"1px 2px", width:"100%" };
+  const inputStyle = { font:"inherit", color:"inherit", width:"100%" };
 
   let lastCategory = null;
   let runningNumber = 0;
@@ -5248,23 +5256,23 @@ function QuotationTemplateEditor({ state, dispatch, isAdmin }) {
 
           <div style={{ marginBottom:22, paddingTop:16, borderTop:"1px solid var(--hair)" }}>
             <div style={{ fontSize:12, color:"var(--ink-soft)", marginBottom:6 }}>Notes</div>
-            <textarea rows={4} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:12 }} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="One line per note — e.g. Looking forward for your business..." />
+            <textarea rows={4} style={{ ...inputStyle, fontSize:12 }} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="One line per note — e.g. Looking forward for your business..." />
           </div>
 
           <div style={{ fontSize:10.5, color:"var(--ink-soft)", borderTop:"1px solid var(--hair)", paddingTop:10 }}>
-            <textarea rows={2} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:10.5 }} value={footerNote} onChange={e=>setFooterNote(e.target.value)} placeholder={DEFAULT_FOOTER_NOTE} />
+            <textarea rows={2} style={{ ...inputStyle, fontSize:10.5 }} value={footerNote} onChange={e=>setFooterNote(e.target.value)} placeholder={DEFAULT_FOOTER_NOTE} />
           </div>
         </div>
 
         <div className="doc-paper" style={{ marginTop:16 }}>
           <div style={{ marginBottom:24 }}>
             <div className="disp" style={{ fontSize:14, fontWeight:500, marginBottom:10, color:themeColors.heading }}>Terms & Conditions</div>
-            <textarea rows={5} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:12 }} value={terms} onChange={e=>setTerms(e.target.value)} placeholder="One term per line — numbered automatically, e.g. 100% of the Professional Fee to be paid in advance..." />
+            <textarea rows={5} style={{ ...inputStyle, fontSize:12 }} value={terms} onChange={e=>setTerms(e.target.value)} placeholder="One term per line — numbered automatically, e.g. 100% of the Professional Fee to be paid in advance..." />
           </div>
 
           <div style={{ marginBottom:24 }}>
             <div className="disp" style={{ fontSize:14, fontWeight:500, marginBottom:8, color:themeColors.heading }}>Bank Account Details</div>
-            <textarea rows={4} style={{ ...inputStyle, borderBottom:"1px solid var(--hair)", fontSize:12 }} value={bank} onChange={e=>setBank(e.target.value)} placeholder={DEFAULT_BANK} />
+            <textarea rows={4} style={{ ...inputStyle, fontSize:12 }} value={bank} onChange={e=>setBank(e.target.value)} placeholder={DEFAULT_BANK} />
           </div>
 
           <div style={{ fontSize:11, color:"var(--ink-soft)", lineHeight:1.7, marginBottom:28 }}>
