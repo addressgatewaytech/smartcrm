@@ -235,7 +235,8 @@ export const CSS = `
      without their own overflow wrapper) scrolls horizontally instead of blowing out the modal's
      width on a narrow screen. */
   .modal div:has(> table) { overflow-x: auto; }
-  .doc-paper { border: 1px solid var(--hair); border-radius: var(--radius-sm); padding: 32px 36px; background: #fff; overflow-x: auto; }
+  .doc-paper { border: 1px solid var(--hair); border-radius: var(--radius-sm); padding: 32px 36px; background: #fff; overflow-x: auto;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif; }
   /* Visual edit's fields used to be a flat dashed underline flush against the page — looked like a
      stray formatting artifact rather than something you could click into. Soft-UI treatment instead
      of a hard outline: no visible border, a gently rounded card sitting on a soft shadow so it reads
@@ -1887,7 +1888,7 @@ export default function App() {
     <div className={`agw ${glassTheme ? "theme-glass" : ""}`} style={{ height: "100%" }}>
       <style>{CSS}</style>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
-      <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+      <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
       {faceLockPrompt && (
         <Modal title="Enable Face ID / fingerprint unlock?" sub="Skip typing your password on this device next time — just Face ID or your fingerprint." onClose={declineFaceLockPrompt}>
