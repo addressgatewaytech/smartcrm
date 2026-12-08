@@ -1925,6 +1925,8 @@ export default function App() {
     attendance: ["Attendance", "Sign in/out, monthly hours, late arrivals and early departures"],
     leadAssignment: ["Lead Assignment Manager", "Assign leads and monitor the first-follow-up SLA"],
     knowledgeBase: ["Knowledge Base", "How to use SMART CRM — guides and workflow reference"],
+    employeeOnboarding: ["Employee Onboarding", "Digital Employee Details Form — fill in, submit, approve, then print and sign"],
+    recruitment: ["Recruitment", "Candidate pipeline — Name, position and contact details through to Hired"],
     users: ["Users & Roles", "Manage platform access"],
     templates: ["Checklist Templates", "Configure the job checklist for each service"],
     emailTemplates: ["Email Templates", "Edit the subject/body every automated and staff-composed email uses"],
