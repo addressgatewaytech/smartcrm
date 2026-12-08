@@ -395,6 +395,8 @@ export const api = {
     onboardingFor: (userId) => get(`/hr/onboarding/${userId}`),
     saveOnboardingFor: (userId, payload) => patch(`/hr/onboarding/${userId}`, payload),
     decideOnboarding: (userId, status, rejectionReason) => post(`/hr/onboarding/${userId}/decide`, { status, rejectionReason }),
+    generateOnboardingInvite: (userId) => post(`/hr/onboarding/${userId}/invite`),
+    emailOnboardingInvite: (userId) => post(`/hr/onboarding/${userId}/invite/email`),
     // Same fetch-blob pattern as quotations.downloadPdf, since a plain <a href> can't send Bearer auth.
     onboardingPdf: async (userId) => {
       const headers = {};

@@ -1,4 +1,5 @@
 const express = require("express");
+const crypto = require("crypto");
 const { query } = require("../config/db");
 const { requireAuth } = require("../middleware/auth");
 const { requireRole, isAdminLike } = require("../middleware/roles");
@@ -8,6 +9,7 @@ const { toQatarTime, OFFICE_START_HOUR, OFFICE_END_HOUR } = require("../utils/of
 const { calcPayroll } = require("../utils/payrollCalc");
 const { buildPayrollWorkbook } = require("../utils/payrollExcel");
 const { generateEmployeeOnboardingPdf } = require("../utils/employeeOnboardingPdf");
+const { sendMail } = require("../utils/mailer");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -372,6 +374,45 @@ router.get("/onboarding/:userId/pdf", async (req, res) => {
   if (!form || form.status !== "Approved") return res.status(400).json({ error: "This form hasn't been approved yet." });
   const [emp] = await query("SELECT name, emp_code, designation, photo_data, photo_mime FROM users WHERE id = ?", [req.params.userId]);
   generateEmployeeOnboardingPdf(form, emp, res);
+});
+
+// Lets admin/HR invite a brand-new hire to fill in their own Employee Details Form before they
+// have (or need) CRM login credentials — a random per-employee token, same pattern as
+// onboarding_forms.token for the customer-facing form. Ensures a (blank, if new) row exists first
+// so the token has somewhere to live; reuses the existing token on repeat calls rather than
+// invalidating a link already sent out.
+async function ensureInviteToken(userId) {
+  await query("INSERT IGNORE INTO employee_onboarding (user_id) VALUES (?)", [userId]);
+  let [row] = await query("SELECT invite_token FROM employee_onboarding WHERE user_id = ?", [userId]);
+  if (!row.invite_token) {
+    const token = crypto.randomBytes(24).toString("hex");
+    await query("UPDATE employee_onboarding SET invite_token = ? WHERE user_id = ?", [token, userId]);
+    row = { invite_token: token };
+  }
+  return row.invite_token;
+}
+
+router.post("/onboarding/:userId/invite", requireRole(["admin_like", "hr"]), async (req, res) => {
+  const [emp] = await query("SELECT id FROM users WHERE id = ?", [req.params.userId]);
+  if (!emp) return res.status(404).json({ error: "Not found" });
+  const token = await ensureInviteToken(req.params.userId);
+  const url = `${req.protocol}://${req.get("host")}/employee-invite/${token}`;
+  res.json({ token, url });
+});
+
+router.post("/onboarding/:userId/invite/email", requireRole(["admin_like", "hr"]), async (req, res) => {
+  const [emp] = await query("SELECT name, email FROM users WHERE id = ?", [req.params.userId]);
+  if (!emp) return res.status(404).json({ error: "Not found" });
+  if (!emp.email) return res.status(400).json({ error: "This employee has no email address on file." });
+  const token = await ensureInviteToken(req.params.userId);
+  const url = `${req.protocol}://${req.get("host")}/employee-invite/${token}`;
+  await sendMail({
+    to: emp.email,
+    subject: "Address Gateway — Complete your Employee Details Form",
+    text: `Hi ${emp.name},\n\nPlease complete your Employee Details Form using the link below:\n\n${url}\n\nNo login is required — just fill in your details and submit. If you have any trouble, contact HR.`,
+    critical: true, // an onboarding invite isn't optional notification noise — it's the only way this employee can reach the form
+  });
+  res.json({ ok: true, url });
 });
 
 module.exports = router;

@@ -4,9 +4,13 @@
 // matching the existing /salary and /payroll precedent — self-contained, locally fetched, not part
 // of the global store.jsx/mappers.js camelCase layer (see the approved plan for why).
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Save, Send, Check, X, Download, Camera, FileText } from "lucide-react";
+import { Plus, Trash2, Save, Send, Check, X, Download, Camera, FileText, Link2, Copy, Mail } from "lucide-react";
 import { api, ApiError } from "../api";
 import { Stamp, Empty } from "../ui.jsx";
+// Pulled in just for the public page below — safe despite App.jsx importing this file in turn (a
+// circular import), since CSS is only ever read inside a component body, by which point every
+// module has finished loading. Same trick onboardingForm.jsx's PublicOnboardingPage already uses.
+import { CSS } from "../App.jsx";
 
 function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
@@ -231,6 +235,10 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
   const [showReject, setShowReject] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [invitingAction, setInvitingAction] = useState(""); // "" | "link" | "email"
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [inviteSent, setInviteSent] = useState(false);
 
   const load = () => {
     setLoading(true); setError("");
@@ -296,6 +304,35 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
     }
   };
 
+  const copyInviteLink = async () => {
+    setInvitingAction("link"); setError(""); setInviteSent(false);
+    try {
+      const { url } = await api.hr.generateOnboardingInvite(employee.id);
+      setInviteUrl(url);
+      navigator.clipboard.writeText(url).catch(() => {});
+      setInviteCopied(true);
+      setTimeout(() => setInviteCopied(false), 2500);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't generate the invite link — please try again.");
+    } finally {
+      setInvitingAction("");
+    }
+  };
+
+  const emailInviteLink = async () => {
+    setInvitingAction("email"); setError(""); setInviteCopied(false);
+    try {
+      const { url } = await api.hr.emailOnboardingInvite(employee.id);
+      setInviteUrl(url);
+      setInviteSent(true);
+      setTimeout(() => setInviteSent(false), 4000);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't send the invite email — please try again.");
+    } finally {
+      setInvitingAction("");
+    }
+  };
+
   const canEditPhoto = isAdmin || isOwner;
   const handlePhotoChange = async (ev) => {
     const file = ev.target.files?.[0];
@@ -347,8 +384,25 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
               <button className="btn btn-sm" style={{ color: "var(--danger)" }} disabled={deciding} onClick={() => setShowReject(true)}><X size={13} /> Reject</button>
             </>
           )}
+          {isAdmin && ["Draft", "Rejected"].includes(form.status) && (
+            <>
+              <button className="btn btn-sm" disabled={!!invitingAction} onClick={copyInviteLink}>
+                {invitingAction === "link" ? <Link2 size={13} /> : inviteCopied ? <Check size={13} /> : <Copy size={13} />} {inviteCopied ? "Copied" : "Copy invite link"}
+              </button>
+              <button className="btn btn-sm" disabled={!!invitingAction} onClick={emailInviteLink}>
+                <Mail size={13} /> {invitingAction === "email" ? "Sending…" : inviteSent ? "Sent" : "Email invite link"}
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {inviteUrl && (
+        <div className="side-note" style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span className="mono" style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 180 }}>{inviteUrl}</span>
+          {inviteSent && <span style={{ fontSize: 12, color: "var(--success)" }}>Emailed to {employee.email || "the employee"}</span>}
+        </div>
+      )}
 
       {showReject && (
         <div className="side-note" style={{ marginBottom: 16, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -396,6 +450,116 @@ export function EmployeeOnboardingListPage({ rows, loading, onOpen }) {
           {rows.length === 0 && <tr><td colSpan={7} style={{ color: "var(--ink-soft)" }}>No employees found.</td></tr>}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// The unauthenticated counterpart of EmployeeOnboardingTab — reached at /employee-invite/:token
+// (see App.jsx's root-level path check), bypassing the login gate and the whole CRM shell
+// entirely. Talks to the backend with plain fetch, deliberately not api.js, since that module is
+// built around a Bearer-token auth flow this page has no part of. Same shape as
+// PublicOnboardingPage in onboardingForm.jsx.
+export function PublicEmployeeOnboardingPage({ token }) {
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(null);
+  const [employeeName, setEmployeeName] = useState("");
+  const [notFound, setNotFound] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/public/employee-onboarding/${token}`)
+      .then(async (res) => { if (!res.ok) throw new Error("not found"); return res.json(); })
+      .then((data) => {
+        if (cancelled) return;
+        setEmployeeName(data.employee_name || "");
+        setForm(normalizeForm(data));
+        setSubmitted(!["Draft", "Rejected"].includes(data.status));
+      })
+      .catch(() => { if (!cancelled) setNotFound(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  const save = async () => {
+    setSaving(true); setError(""); setSaved(false);
+    try {
+      const res = await fetch(`/api/public/employee-onboarding/${token}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(toPayload(form)),
+      });
+      if (!res.ok) throw new Error("save failed");
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch {
+      setError("Couldn't save — please check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submit = async () => {
+    setSubmitting(true); setError("");
+    try {
+      const res = await fetch(`/api/public/employee-onboarding/${token}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(toPayload(form)),
+      });
+      if (!res.ok) throw new Error("save failed");
+      const res2 = await fetch(`/api/public/employee-onboarding/${token}/submit`, { method: "POST" });
+      if (!res2.ok) throw new Error("submit failed");
+      setSubmitted(true);
+    } catch {
+      setError("Couldn't submit — please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const pageStyle = { minHeight: "100vh", background: "var(--page)", padding: "32px 16px", display: "flex", justifyContent: "center" };
+  const cardStyle = { width: "100%", maxWidth: 900, background: "var(--surface)", borderRadius: 14, padding: "32px 36px 28px", boxShadow: "0 1px 3px rgba(0,0,0,0.08)" };
+
+  if (loading) return <div className="agw" style={pageStyle}><style>{CSS}</style><div style={cardStyle}>Loading form…</div></div>;
+  if (notFound) return <div className="agw" style={pageStyle}><style>{CSS}</style><div style={cardStyle}>This invite link is invalid or has expired. Please contact HR for a new one.</div></div>;
+
+  return (
+    <div className="agw" style={pageStyle}>
+      <style>{CSS}</style>
+      <div style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: ".01em" }}>Employee Details Form</h1>
+            <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 4 }}>{employeeName}</div>
+          </div>
+          <div style={{ textAlign: "right", flexShrink: 0 }}>
+            <img src="/logo-address-gateway.png" alt="Address Gateway" style={{ height: 34, marginBottom: 6 }} />
+            <div style={{ fontSize: 10, color: "var(--ink-soft)", lineHeight: 1.5 }}>
+              Address Gateway Building<br />D Ring Road, Doha, Qatar<br />Call: 44434912, Email: startup@addressgateway.com<br />www.addressgateway.com
+            </div>
+          </div>
+        </div>
+        <div style={{ borderTop: "1px solid var(--hair)", margin: "18px 0 16px" }} />
+
+        {submitted ? (
+          <div className="side-note" style={{ borderColor: "var(--success)", marginBottom: 20 }}>
+            Thank you — your details have been submitted and are now with HR for review.
+          </div>
+        ) : (
+          <p className="modal-sub" style={{ marginTop: 0, marginBottom: 20 }}>Please fill in your details below. If you're unsure about something, leave it blank and HR will follow up.</p>
+        )}
+
+        <EmployeeOnboardingFormFields form={form} setForm={setForm} readOnly={submitted} />
+
+        {error && <div className="side-note" style={{ borderColor: "#EFC3BC", background: "var(--danger-tint)", marginTop: 12 }}>{error}</div>}
+        {!submitted && (
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
+            <button className="btn" disabled={saving} onClick={save}>{saved ? "Saved" : "Save draft"}</button>
+            <button className="btn btn-primary" disabled={submitting} onClick={submit}>{submitting ? "Submitting…" : "Submit"}</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

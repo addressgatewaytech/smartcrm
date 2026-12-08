@@ -188,6 +188,10 @@ CREATE TABLE IF NOT EXISTS employee_onboarding (
   decided_by               VARCHAR(20),
   decided_at               TIMESTAMP NULL,
   rejection_reason         TEXT,
+  -- Random per-employee token for the unauthenticated invite link (see
+  -- publicEmployeeOnboarding.routes.js) — admin generates/emails it so a brand-new hire can fill
+  -- this in before they have (or need) CRM login credentials. Same pattern as onboarding_forms.token.
+  invite_token             VARCHAR(64) UNIQUE,
   updated_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL

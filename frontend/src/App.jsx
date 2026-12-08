@@ -22,7 +22,7 @@ import { AttendanceSignButton, AttendancePage } from "./pages/attendance.jsx";
 import { LeadAssignmentManagerPage } from "./pages/leadAssignment.jsx";
 import { OnboardingFormTab, PublicOnboardingPage } from "./pages/onboardingForm.jsx";
 import { EmailCampaignsTab, BulkEmailTemplateCard } from "./pages/emailCampaigns.jsx";
-import { EmployeeOnboardingTab, EmployeeOnboardingListPage } from "./pages/employeeOnboarding.jsx";
+import { EmployeeOnboardingTab, EmployeeOnboardingListPage, PublicEmployeeOnboardingPage } from "./pages/employeeOnboarding.jsx";
 
 /* ---------------------------------------------------------------------- */
 /* DESIGN TOKENS                                                          */
@@ -1602,6 +1602,8 @@ export default function App() {
   // component (no token verification, no data fetch) since this path has no session to check.
   const publicOnboardingToken = window.location.pathname.match(/^\/onboarding\/([^/]+)\/?$/)?.[1];
   if (publicOnboardingToken) return <PublicOnboardingPage token={publicOnboardingToken} />;
+  const publicEmployeeInviteToken = window.location.pathname.match(/^\/employee-invite\/([^/]+)\/?$/)?.[1];
+  if (publicEmployeeInviteToken) return <PublicEmployeeOnboardingPage token={publicEmployeeInviteToken} />;
 
   const [currentUser, setCurrentUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
