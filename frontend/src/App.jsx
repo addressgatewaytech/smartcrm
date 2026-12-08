@@ -247,6 +247,8 @@ export const CSS = `
   .doc-paper input:focus, .doc-paper textarea:focus { outline: none; background: var(--surface);
     box-shadow: 0 0 0 3px var(--gold-tint), 0 2px 8px rgba(16,24,32,.08); }
   .doc-paper input::placeholder, .doc-paper textarea::placeholder { color: var(--ink-soft); opacity: .6; }
+  .remove-item-btn { transition: background .12s ease, color .12s ease; }
+  .remove-item-btn:hover { background: var(--danger) !important; color: #fff !important; }
 
   /* Floating "more to see" affordance injected by TableScrollHint (ui.jsx) over any wide table
      that's actually overflowing on a small screen — pulses so it's not just another static icon
@@ -3974,7 +3976,10 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                   <div className="mono" style={{ padding:"10px 12px", textAlign:"right", fontVariantNumeric:"tabular-nums", alignSelf:"center" }}>{(r.it.qty*r.it.price*(1-(r.it.discountPct||0)/100)).toFixed(2)}</div>
                   {editingNow && (
                     <div style={{ padding:"10px 12px", textAlign:"center", alignSelf:"center" }}>
-                      <button type="button" className="btn btn-sm btn-ghost" style={{color:"var(--danger)", padding:2}} title="Remove" onClick={()=>onRemove(r.idx)}><X size={13}/></button>
+                      <button type="button" className="btn btn-sm remove-item-btn" title="Remove" onClick={()=>onRemove(r.idx)}
+                        style={{ color:"var(--danger)", background:"var(--danger-tint)", border:"none", borderRadius:10, width:28, height:28, padding:0, justifyContent:"center" }}>
+                        <X size={13}/>
+                      </button>
                     </div>
                   )}
                 </div>
