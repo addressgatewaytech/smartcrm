@@ -91,35 +91,28 @@ export function TasksPage({ state, dispatch, role, userId, glassTheme }) {
       {view === "templates" && <TaskTemplatesTab state={state} dispatch={dispatch} role={role} />}
 
       {view === "table" && (
-        <div className="agw-card" style={{ padding: 0 }}>
-          {visible.length === 0 ? <Empty icon={ListChecks} text="No tasks yet." /> : (
-            <div style={{ overflowX: "auto" }}>
-              <table className="agw-table" style={{ minWidth: 820 }}>
-                <thead><tr><th>#</th><th>Task</th><th>Title</th><th>Assigned to</th><th>Department</th><th>Priority</th><th>Progress</th><th>Due date</th><th>Status</th><th></th></tr></thead>
-                <tbody>
-                  {visible.map((t, i) => (
-                    <tr key={t.id} onClick={() => setDetailId(t.id)}>
-                      <td className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{i + 1}</td>
-                      <td className="mono">{t.id}</td>
-                      <td style={{ maxWidth: 220 }}>{t.title}</td>
-                      <td><span className="avatar">{initialsOf(t.assignedTo)}</span> {nameOf(t.assignedTo)}</td>
-                      <td>{t.department || "—"}</td>
-                      <td>{t.priority}</td>
-                      <td className="mono" style={{ fontSize: 12 }}>{t.progressPct}%</td>
-                      <td className="mono" style={{ fontSize: 12 }}>{fmtDate(t.dueDate)}</td>
-                      <td><Stamp tone={statusTone(t.status)}>{t.status}</Stamp></td>
-                      <td onClick={(e) => e.stopPropagation()}>
-                        {manager && t.status !== "Completed" && (
-                          <button className="btn btn-sm btn-ghost" title="Edit" onClick={() => setEditTask(t)}><Pencil size={13} /></button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        visible.length === 0 ? <div className="agw-card"><Empty icon={ListChecks} text="No tasks yet." /></div> : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {visible.map((t, i) => (
+              <div key={t.id} className="agw-card row-card" style={{ padding: "12px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }} onClick={() => setDetailId(t.id)}>
+                <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)", width: 18, flexShrink: 0 }}>{i + 1}</span>
+                <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 500 }}>{t.title} <span className="mono" style={{ fontSize: 11, color: "var(--ink-soft)", fontWeight: 400 }}>{t.id}</span></div>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>{[t.department, t.priority].filter(Boolean).join(" · ")}</div>
+                </div>
+                <span style={{ fontSize: 12.5 }}><span className="avatar">{initialsOf(t.assignedTo)}</span> {nameOf(t.assignedTo)}</span>
+                <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{t.progressPct}%</span>
+                <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{fmtDate(t.dueDate)}</span>
+                <Stamp tone={statusTone(t.status)}>{t.status}</Stamp>
+                <span style={{ marginLeft: "auto" }} onClick={(e) => e.stopPropagation()}>
+                  {manager && t.status !== "Completed" && (
+                    <button className="btn btn-sm btn-ghost" title="Edit" onClick={() => setEditTask(t)}><Pencil size={13} /></button>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )
       )}
 
       {view === "kanban" && (

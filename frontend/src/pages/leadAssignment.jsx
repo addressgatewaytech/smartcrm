@@ -81,37 +81,32 @@ export function LeadAssignmentManagerPage({ state, dispatch, role, glassTheme })
         </div>
       )}
 
-      <div className="agw-card" style={{ padding: 0 }}>
-        {visible.length === 0 ? <Empty icon={UserCog} text="No leads to distribute yet — add one to get started." /> : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="agw-table" style={{ minWidth: 900 }}>
-              <thead><tr><th>#</th><th>Lead</th><th>Company</th><th>Owner</th><th>Status</th><th>Assigned at</th><th>Follow-up due by</th><th>SLA</th><th></th></tr></thead>
-              <tbody>
-                {visible.map((l, i) => {
-                  const sla = slaState(l);
-                  const overdue = sla.label === "Violated" || sla.label === "Overdue";
-                  return (
-                    <tr key={l.id} style={overdue ? { background: "var(--danger-tint)" } : undefined}>
-                      <td className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{i + 1}</td>
-                      <td>{l.name}<div className="mono" style={{ fontSize: 11, color: "var(--ink-soft)" }}>{l.id}</div></td>
-                      <td>{l.company}</td>
-                      <td>{l.owner ? <><span className="avatar">{initialsOf(l.owner)}</span> {nameOf(l.owner)}</> : "Unassigned"}</td>
-                      <td>{l.status}</td>
-                      <td className="mono" style={{ fontSize: 12 }}>{l.assignedAt ? fmtDate(l.assignedAt) : "—"}</td>
-                      <td className="mono" style={{ fontSize: 12 }}>{l.slaDueAt ? fmtDate(l.slaDueAt) : "—"}</td>
-                      <td><Stamp tone={sla.tone}>{sla.label}</Stamp></td>
-                      <td style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                        {manage && <button className="btn btn-sm" onClick={() => setAssignFor(l)}>{l.owner ? "Reassign" : "Assign"}</button>}
-                        {manage && <RowActions onEdit={() => setEditLead(l)} onRemove={() => setRemoveLead(l)} />}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {visible.length === 0 ? <div className="agw-card"><Empty icon={UserCog} text="No leads to distribute yet — add one to get started." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {visible.map((l, i) => {
+            const sla = slaState(l);
+            const overdue = sla.label === "Violated" || sla.label === "Overdue";
+            return (
+              <div key={l.id} className="agw-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", ...(overdue ? { background: "var(--danger-tint)" } : {}) }}>
+                <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)", width: 18, flexShrink: 0 }}>{i + 1}</span>
+                <div style={{ flex: "1 1 200px", minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 500 }}>{l.name} <span className="mono" style={{ fontSize: 11, color: "var(--ink-soft)", fontWeight: 400 }}>{l.id}</span></div>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>{l.company}</div>
+                </div>
+                <span style={{ fontSize: 12.5 }}>{l.owner ? <><span className="avatar">{initialsOf(l.owner)}</span> {nameOf(l.owner)}</> : "Unassigned"}</span>
+                <span style={{ fontSize: 12.5 }}>{l.status}</span>
+                <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>Assigned {l.assignedAt ? fmtDate(l.assignedAt) : "—"}</span>
+                <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>Due {l.slaDueAt ? fmtDate(l.slaDueAt) : "—"}</span>
+                <Stamp tone={sla.tone}>{sla.label}</Stamp>
+                <span style={{ display: "flex", gap: 6, alignItems: "center", marginLeft: "auto" }}>
+                  {manage && <button className="btn btn-sm" onClick={() => setAssignFor(l)}>{l.owner ? "Reassign" : "Assign"}</button>}
+                  {manage && <RowActions onEdit={() => setEditLead(l)} onRemove={() => setRemoveLead(l)} />}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {assignFor && <AssignLeadModal lead={assignFor} employees={state.employees} dispatch={dispatch} onClose={() => setAssignFor(null)} />}
       {newLead && <NewDistributedLeadModal state={state} dispatch={dispatch} onClose={() => setNewLead(false)} />}

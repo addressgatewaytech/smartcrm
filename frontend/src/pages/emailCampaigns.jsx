@@ -153,30 +153,27 @@ function SendersModal({ data, onClose, onChanged }) {
         </div>
       ) : (
         <div>
-          <div className="agw-card" style={{ padding: 0, marginBottom: 12 }}>
-            <table className="agw-table">
-              <thead><tr><th>Mailbox</th><th>Mail server</th><th></th></tr></thead>
-              <tbody>
-                {data.defaultSender && (
-                  <tr>
-                    <td>{senderLabel(data.defaultSender)} <Stamp tone="neutral">Default</Stamp></td>
-                    <td style={{ fontSize: 12, color: "var(--ink-soft)" }}>Set up on the server</td>
-                    <td />
-                  </tr>
-                )}
-                {data.senders.map((s) => (
-                  <tr key={s.id}>
-                    <td>{senderLabel(s)}{s.activeCampaigns > 0 && <div style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>Used by {s.activeCampaigns} unfinished campaign{s.activeCampaigns === 1 ? "" : "s"}</div>}</td>
-                    <td style={{ fontSize: 12, color: "var(--ink-soft)" }}>{s.host ? `${s.host}${s.port ? `:${s.port}` : ""}` : "Company mail server"}</td>
-                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      <button className="btn btn-sm btn-ghost" title="Edit" onClick={() => startEdit(s)}><Pencil size={13} /></button>
-                      <button className="btn btn-sm btn-ghost" title={s.activeCampaigns ? "Change those campaigns' sender first" : "Delete"} disabled={s.activeCampaigns > 0} style={{ color: "var(--danger)" }} onClick={() => setRemoving(s)}><Trash2 size={13} /></button>
-                    </td>
-                  </tr>
-                ))}
-                {!data.defaultSender && data.senders.length === 0 && <tr><td colSpan={3}><Empty icon={AtSign} text="No mailboxes yet — add one to send campaigns from it." /></td></tr>}
-              </tbody>
-            </table>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
+            {data.defaultSender && (
+              <div className="agw-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                <span style={{ flex: "1 1 220px", minWidth: 0 }}>{senderLabel(data.defaultSender)} <Stamp tone="neutral">Default</Stamp></span>
+                <span style={{ fontSize: 12, color: "var(--ink-soft)" }}>Set up on the server</span>
+              </div>
+            )}
+            {data.senders.map((s) => (
+              <div key={s.id} className="agw-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                  {senderLabel(s)}
+                  {s.activeCampaigns > 0 && <div style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>Used by {s.activeCampaigns} unfinished campaign{s.activeCampaigns === 1 ? "" : "s"}</div>}
+                </div>
+                <span style={{ fontSize: 12, color: "var(--ink-soft)" }}>{s.host ? `${s.host}${s.port ? `:${s.port}` : ""}` : "Company mail server"}</span>
+                <span style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
+                  <button className="btn btn-sm btn-ghost" title="Edit" onClick={() => startEdit(s)}><Pencil size={13} /></button>
+                  <button className="btn btn-sm btn-ghost" title={s.activeCampaigns ? "Change those campaigns' sender first" : "Delete"} disabled={s.activeCampaigns > 0} style={{ color: "var(--danger)" }} onClick={() => setRemoving(s)}><Trash2 size={13} /></button>
+                </span>
+              </div>
+            ))}
+            {!data.defaultSender && data.senders.length === 0 && <div className="agw-card"><Empty icon={AtSign} text="No mailboxes yet — add one to send campaigns from it." /></div>}
           </div>
           <button className="btn btn-primary" onClick={() => startEdit(null)}><Plus size={14} /> Add mailbox</button>
         </div>
@@ -475,30 +472,25 @@ function CampaignDetailModal({ campaignId, version, senderData, reloadSenders, f
           ))}
         </div>
       </div>
-      <div className="agw-card" style={{ padding: 0 }}>
-        {shown.length === 0 ? <Empty icon={Mail} text="Nothing to show for this filter." /> : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="agw-table">
-              <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Status</th><th>Sent at</th></tr></thead>
-              <tbody>
-                {pg.pageRows.map((r, i) => (
-                  <tr key={r.id}>
-                    <td className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{pg.start + i + 1}</td>
-                    <td>{r.name || <span style={{ color: "var(--ink-soft)" }}>—</span>}</td>
-                    <td style={{ fontSize: 12.5 }}>{r.email}</td>
-                    <td>
-                      <Stamp tone={RECIPIENT_TONE[r.status]}>{r.status}</Stamp>
-                      {r.error && <div style={{ fontSize: 11, color: "var(--danger)", marginTop: 2 }}>{r.error}</div>}
-                    </td>
-                    <td className="mono" style={{ fontSize: 12 }}>{r.sentAt ? String(r.sentAt).slice(0, 16).replace("T", " ") : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <PaginationBar {...pg} />
-      </div>
+      {shown.length === 0 ? <div className="agw-card"><Empty icon={Mail} text="Nothing to show for this filter." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {pg.pageRows.map((r, i) => (
+            <div key={r.id} className="agw-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)", width: 18, flexShrink: 0 }}>{pg.start + i + 1}</span>
+              <div style={{ flex: "1 1 200px", minWidth: 0 }}>
+                <div style={{ fontSize: 13.5 }}>{r.name || <span style={{ color: "var(--ink-soft)" }}>—</span>}</div>
+                <div style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>{r.email}</div>
+              </div>
+              <div>
+                <Stamp tone={RECIPIENT_TONE[r.status]}>{r.status}</Stamp>
+                {r.error && <div style={{ fontSize: 11, color: "var(--danger)", marginTop: 2 }}>{r.error}</div>}
+              </div>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)", marginLeft: "auto" }}>{r.sentAt ? String(r.sentAt).slice(0, 16).replace("T", " ") : "—"}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <PaginationBar {...pg} />
       {showSenders && <SendersModal data={senderData} onChanged={reloadSenders} onClose={() => setShowSenders(false)} />}
     </Modal>
   );
@@ -568,44 +560,38 @@ export function EmailCampaignsTab() {
       {notice && <div className="side-note" style={{ marginTop: 0, color: "var(--success)" }}>{notice}</div>}
       {error && <div className="side-note" style={{ marginTop: 0, color: "var(--danger)" }}><AlertTriangle size={13} style={{ verticalAlign: -2, marginRight: 4 }} />{error}</div>}
 
-      <div className="agw-card" style={{ padding: 0 }}>
-        {campaigns === null ? <div style={{ padding: 18, color: "var(--ink-soft)" }}>Loading…</div>
-          : campaigns.length === 0 ? <Empty icon={Mail} text="No email campaigns yet — create one to send a list of emails at random intervals." />
+      <div>
+        {campaigns === null ? <div className="agw-card" style={{ padding: 18, color: "var(--ink-soft)" }}>Loading…</div>
+          : campaigns.length === 0 ? <div className="agw-card"><Empty icon={Mail} text="No email campaigns yet — create one to send a list of emails at random intervals." /></div>
           : (
-            <div style={{ overflowX: "auto" }}>
-              <table className="agw-table" style={{ minWidth: 820 }}>
-                <thead><tr><th>#</th><th>Campaign</th><th>Status</th><th>Progress</th><th>Pace</th><th></th></tr></thead>
-                <tbody>
-                  {campaigns.map((c, i) => {
-                    const info = nextInfo(c);
-                    return (
-                      <tr key={c.id} style={{ cursor: "pointer" }} onClick={() => setOpenId(c.id)}>
-                        <td className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{i + 1}</td>
-                        <td>{c.name}
-                          <div style={{ fontSize: 11.5, color: "var(--ink-soft)", maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.subject}</div>
-                          <div style={{ fontSize: 11.5, color: "var(--ink-soft)", maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>From: {fromLabelOf(c)}</div>
-                        </td>
-                        <td>
-                          <Stamp tone={STATUS_TONE[c.status]}>{c.status}</Stamp>
-                          {info && <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 3 }}>{info}</div>}
-                          {c.status === "Paused" && c.lastError && <div style={{ fontSize: 11.5, color: "var(--danger)", marginTop: 3, maxWidth: 240 }}>{c.lastError}</div>}
-                        </td>
-                        <td><Progress c={c} /></td>
-                        <td style={{ fontSize: 12, color: "var(--ink-soft)", whiteSpace: "nowrap" }}>{c.minIntervalSeconds}–{c.maxIntervalSeconds}s<div>max {c.dailyLimit}/day</div></td>
-                        <td onClick={(e) => e.stopPropagation()}>
-                          <span style={{ display: "inline-flex", gap: 4 }}>
-                            {["Draft", "Paused"].includes(c.status) && c.pending > 0 && (
-                              <button className="btn btn-sm btn-primary" disabled={busyId === c.id} onClick={() => setConfirmStart(c)}><Play size={13} /> {c.status === "Paused" ? "Resume" : "Start"}</button>
-                            )}
-                            {c.status === "Running" && <button className="btn btn-sm" disabled={busyId === c.id} onClick={() => pause(c)}><Pause size={13} /> Pause</button>}
-                            <button className="btn btn-sm btn-ghost" title={c.status === "Running" ? "Pause it before deleting" : "Delete"} disabled={c.status === "Running"} style={{ color: "var(--danger)" }} onClick={() => setRemoving(c)}><Trash2 size={13} /></button>
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {campaigns.map((c, i) => {
+                const info = nextInfo(c);
+                return (
+                  <div key={c.id} className="agw-card row-card" style={{ padding: "12px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }} onClick={() => setOpenId(c.id)}>
+                    <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)", width: 18, flexShrink: 0 }}>{i + 1}</span>
+                    <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 500 }}>{c.name}</div>
+                      <div style={{ fontSize: 11.5, color: "var(--ink-soft)", maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.subject}</div>
+                      <div style={{ fontSize: 11.5, color: "var(--ink-soft)", maxWidth: 320, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>From: {fromLabelOf(c)}</div>
+                    </div>
+                    <div>
+                      <Stamp tone={STATUS_TONE[c.status]}>{c.status}</Stamp>
+                      {info && <div style={{ fontSize: 11.5, color: "var(--ink-soft)", marginTop: 3 }}>{info}</div>}
+                      {c.status === "Paused" && c.lastError && <div style={{ fontSize: 11.5, color: "var(--danger)", marginTop: 3, maxWidth: 240 }}>{c.lastError}</div>}
+                    </div>
+                    <Progress c={c} />
+                    <span style={{ fontSize: 12, color: "var(--ink-soft)", whiteSpace: "nowrap" }}>{c.minIntervalSeconds}–{c.maxIntervalSeconds}s<div>max {c.dailyLimit}/day</div></span>
+                    <span style={{ marginLeft: "auto", display: "inline-flex", gap: 4 }} onClick={(e) => e.stopPropagation()}>
+                      {["Draft", "Paused"].includes(c.status) && c.pending > 0 && (
+                        <button className="btn btn-sm btn-primary" disabled={busyId === c.id} onClick={() => setConfirmStart(c)}><Play size={13} /> {c.status === "Paused" ? "Resume" : "Start"}</button>
+                      )}
+                      {c.status === "Running" && <button className="btn btn-sm" disabled={busyId === c.id} onClick={() => pause(c)}><Pause size={13} /> Pause</button>}
+                      <button className="btn btn-sm btn-ghost" title={c.status === "Running" ? "Pause it before deleting" : "Delete"} disabled={c.status === "Running"} style={{ color: "var(--danger)" }} onClick={() => setRemoving(c)}><Trash2 size={13} /></button>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           )}
       </div>

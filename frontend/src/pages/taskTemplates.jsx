@@ -28,33 +28,26 @@ export function TaskTemplatesTab({ state, dispatch, role }) {
           <button className="btn btn-primary" onClick={() => setNewTemplate(true)}><Plus size={15} /> New template</button>
         </div>
       )}
-      <div className="agw-card" style={{ padding: 0 }}>
-        {templates.length === 0 ? <Empty icon={Files} text="No task templates yet — create one to speed up repeat tasks for a department." /> : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="agw-table">
-              <thead><tr><th>#</th><th>Name</th><th>Department</th><th>Priority</th><th>Task title</th><th>Due (days)</th>{isAdmin && <th></th>}</tr></thead>
-              <tbody>
-                {templates.map((t, i) => (
-                  <tr key={t.id}>
-                    <td className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{i + 1}</td>
-                    <td>{t.name}</td>
-                    <td>{t.department || "—"}</td>
-                    <td>{t.priority}</td>
-                    <td style={{ maxWidth: 260 }}>{t.title}</td>
-                    <td className="mono" style={{ fontSize: 12 }}>{t.dueInDays ?? "—"}</td>
-                    {isAdmin && (
-                      <td style={{ display: "flex", gap: 6 }}>
-                        <button className="btn btn-sm btn-ghost" title="Edit" onClick={() => setEditTemplate(t)}><Pencil size={13} /></button>
-                        <button className="btn btn-sm btn-ghost" title="Delete" style={{ color: "var(--danger)" }} onClick={() => remove(t)}><Trash2 size={13} /></button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {templates.length === 0 ? <div className="agw-card"><Empty icon={Files} text="No task templates yet — create one to speed up repeat tasks for a department." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {templates.map((t, i) => (
+            <div key={t.id} className="agw-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)", width: 18, flexShrink: 0 }}>{i + 1}</span>
+              <div style={{ flex: "1 1 200px", minWidth: 0 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 500 }}>{t.name}</div>
+                <div style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>{[t.department, t.priority, t.title].filter(Boolean).join(" · ")}</div>
+              </div>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>Due in {t.dueInDays ?? "—"} day{t.dueInDays === 1 ? "" : "s"}</span>
+              {isAdmin && (
+                <span style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
+                  <button className="btn btn-sm btn-ghost" title="Edit" onClick={() => setEditTemplate(t)}><Pencil size={13} /></button>
+                  <button className="btn btn-sm btn-ghost" title="Delete" style={{ color: "var(--danger)" }} onClick={() => remove(t)}><Trash2 size={13} /></button>
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {newTemplate && <TemplateModal dispatch={dispatch} onClose={() => setNewTemplate(false)} />}
       {editTemplate && <TemplateModal template={editTemplate} dispatch={dispatch} onClose={() => setEditTemplate(null)} />}
     </div>

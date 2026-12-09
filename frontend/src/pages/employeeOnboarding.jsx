@@ -431,25 +431,21 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
 // on their own profile instead, same as the Leave/Punch requests pattern).
 export function EmployeeOnboardingListPage({ rows, loading, onOpen }) {
   if (loading) return <Empty icon={FileText} text="Loading…" />;
+  if (rows.length === 0) return <div className="agw-card" style={{ color: "var(--ink-soft)" }}>No employees found.</div>;
   return (
-    <div className="agw-card" style={{ padding: 0 }}>
-      <table className="agw-table">
-        <thead><tr><th>#</th><th>Name</th><th>Emp Code</th><th>Designation</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.user_id}>
-              <td className="mono" style={{ fontSize: 12 }}>{i + 1}</td>
-              <td>{r.name}</td>
-              <td className="mono" style={{ fontSize: 12 }}>{r.emp_code || "—"}</td>
-              <td style={{ fontSize: 12.5 }}>{r.designation || "—"}</td>
-              <td><Stamp tone={r.status === "Approved" ? "success" : r.status === "Rejected" ? "danger" : r.status === "Submitted" ? "warning" : "neutral"}>{r.status || "Draft"}</Stamp></td>
-              <td className="mono" style={{ fontSize: 12 }}>{r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : "—"}</td>
-              <td><button className="btn btn-sm btn-ghost" onClick={() => onOpen(r.user_id)}>Open</button></td>
-            </tr>
-          ))}
-          {rows.length === 0 && <tr><td colSpan={7} style={{ color: "var(--ink-soft)" }}>No employees found.</td></tr>}
-        </tbody>
-      </table>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {rows.map((r, i) => (
+        <div key={r.user_id} className="agw-card row-card" style={{ padding: "12px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }} onClick={() => onOpen(r.user_id)}>
+          <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)", width: 18, flexShrink: 0 }}>{i + 1}</span>
+          <div style={{ flex: "1 1 200px", minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 500 }}>{r.name}</div>
+            <div style={{ fontSize: 11.5, color: "var(--ink-soft)" }}>{[r.emp_code, r.designation].filter(Boolean).join(" · ")}</div>
+          </div>
+          <Stamp tone={r.status === "Approved" ? "success" : r.status === "Rejected" ? "danger" : r.status === "Submitted" ? "warning" : "neutral"}>{r.status || "Draft"}</Stamp>
+          <span className="mono" style={{ fontSize: 12, color: "var(--ink-soft)" }}>{r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : "—"}</span>
+          <span style={{ marginLeft: "auto" }} onClick={(e) => e.stopPropagation()}><button className="btn btn-sm btn-ghost" onClick={() => onOpen(r.user_id)}>Open</button></span>
+        </div>
+      ))}
     </div>
   );
 }

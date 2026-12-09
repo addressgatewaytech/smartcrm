@@ -117,26 +117,20 @@ function TeamView({ state, dispatch, defs, data, today, role }) {
 
   return (
     <div>
-      <div className="agw-card" style={{ padding: 0 }}>
-        {rows.length === 0 ? <Empty icon={TrendingUp} text="No sales team members yet." /> : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="agw-table">
-              <thead><tr><th>Employee</th><th>Task completion %</th><th>Revenue (today)</th><th>Sales (today)</th><th>Current status</th></tr></thead>
-              <tbody>
-                {rows.map(({ owner, snap }) => (
-                  <tr key={owner.id}>
-                    <td style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="avatar">{owner.initials}</span>{owner.name}</td>
-                    <td className="mono" style={{ color: dailyCompletionColor(snap.completionPct), fontWeight: 600 }}>{snap.completionPct}%</td>
-                    <td className="mono">{money(snap.revenue)}</td>
-                    <td className="mono">{money(snap.sales)}</td>
-                    <td><Stamp tone={statusTone(snap.overallStatus)}>{snap.overallStatus}</Stamp></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {rows.length === 0 ? <div className="agw-card"><Empty icon={TrendingUp} text="No sales team members yet." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {rows.map(({ owner, snap }) => (
+            <div key={owner.id} className="agw-card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <span className="avatar">{owner.initials}</span>
+              <span style={{ flex: "1 1 160px", minWidth: 0, fontSize: 13.5, fontWeight: 500 }}>{owner.name}</span>
+              <span className="mono" style={{ color: dailyCompletionColor(snap.completionPct), fontWeight: 600 }}>{snap.completionPct}%</span>
+              <span className="mono" style={{fontSize:12.5,color:"var(--ink-soft)"}}>Revenue {money(snap.revenue)}</span>
+              <span className="mono" style={{fontSize:12.5,color:"var(--ink-soft)"}}>Sales {money(snap.sales)}</span>
+              <Stamp tone={statusTone(snap.overallStatus)}>{snap.overallStatus}</Stamp>
+            </div>
+          ))}
+        </div>
+      )}
       {ADMIN_LIKE.includes(role) && (
         <div className="agw-card" style={{ marginTop: 14 }}>
           <button className="btn btn-sm" onClick={() => setShowTargets((v) => !v)}>{showTargets ? "Hide" : "Edit"} daily targets</button>
