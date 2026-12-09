@@ -3679,48 +3679,48 @@ function DealsPage({ state, dispatch, setPage, onViewQuotation, role, userId, gl
       </div>
 
       {view === "table" && (
-        <div className="agw-card" style={{ padding: 0 }}>
-          {deals.length === 0 ? <Empty icon={Handshake} text="No deals yet. Convert a lead to get started." /> : (
-          <div style={{ overflowX:"auto" }}>
-          <table className="agw-table" style={{ minWidth: 720 }}>
-            <thead><tr><th>#</th><th>Customer</th><th>Created</th><th>Service</th><th>Value</th><th>Lead type</th><th>Owner</th><th>Stage</th><th>Expected close</th><th></th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((d, i) => (
-                <tr key={d.id} id={`deal-row-${d.id}`} onClick={()=>{ if (highlightDealId===d.id) setHighlightDealId(null); }}
-                  style={dealHighlightStyle(d) || (d.stage === "Won" ? { background: "var(--success-tint)" } : undefined)}>
-                  <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                  <td>{d.customer}<div className="mono" style={{fontSize:11,color:"var(--ink-soft)"}}>{d.id}</div></td>
-                  <td className="mono" style={{fontSize:12}}>{fmtDate(d.createdAt)}</td>
-                  <td style={{maxWidth:200}}>{d.service}</td>
-                  <td className="mono">{money(d.value)}</td>
-                  <td><Stamp tone={originTone(dealOrigin(state, d))}>{dealOrigin(state, d)}</Stamp></td>
-                  <td onClick={e=>e.stopPropagation()}>
-                    {isAdmin ? (
-                      <select value={d.owner || ""} onChange={e=>dispatch({type:"UPDATE_DEAL", id:d.id, payload:{owner:e.target.value}})}
-                        style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:10, padding:"4px 8px", background:"var(--page)" }}>
-                        {!d.owner && <option value="">— Unassigned —</option>}
-                        {assignableEmployees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
-                      </select>
-                    ) : (state.employees.find(t=>t.id===d.owner)?.name || "—")}
-                  </td>
-                  <td onClick={e=>e.stopPropagation()}>
-                    <select value={d.stage} onChange={e=>dispatch({type:"UPDATE_DEAL", id:d.id, payload:{stage:e.target.value}})}
-                      style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:20, padding:"4px 8px", background:"var(--page)" }}>
-                      {stages.map(s=><option key={s}>{s}</option>)}
+        <div>
+          {deals.length === 0 ? <div className="agw-card"><Empty icon={Handshake} text="No deals yet. Convert a lead to get started." /></div> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((d, i) => (
+              <div key={d.id} id={`deal-row-${d.id}`} className="agw-card"
+                style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap",
+                  ...(dealHighlightStyle(d) || (d.stage === "Won" ? { background: "var(--success-tint)" } : {})) }}
+                onClick={()=>{ if (highlightDealId===d.id) setHighlightDealId(null); }}>
+                <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                <div style={{ flex:"1 1 200px", minWidth:0 }}>
+                  <div style={{ fontSize:13.5, fontWeight:500 }}>{d.customer}</div>
+                  <div className="mono" style={{ fontSize:11, color:"var(--ink-soft)" }}>{d.id}</div>
+                </div>
+                <div style={{ flex:"1 1 220px", minWidth:0, fontSize:12, color:"var(--ink-soft)" }}>
+                  {[d.service, `Created ${fmtDate(d.createdAt)}`, `Closes ${fmtDate(d.expectedClose)}`].filter(Boolean).join(" · ")}
+                </div>
+                <strong className="mono" style={{fontSize:13}}>{money(d.value)}</strong>
+                <Stamp tone={originTone(dealOrigin(state, d))}>{dealOrigin(state, d)}</Stamp>
+                <span onClick={e=>e.stopPropagation()}>
+                  {isAdmin ? (
+                    <select value={d.owner || ""} onChange={e=>dispatch({type:"UPDATE_DEAL", id:d.id, payload:{owner:e.target.value}})}
+                      style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:10, padding:"4px 8px", background:"var(--page)" }}>
+                      {!d.owner && <option value="">— Unassigned —</option>}
+                      {assignableEmployees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
                     </select>
-                  </td>
-                  <td className="mono" style={{fontSize:12}}>{fmtDate(d.expectedClose)}</td>
-                  <td style={{ display:"flex", gap:6, alignItems:"center", flexWrap:"wrap" }}>
-                    {d.stage === "Open" && !state.quotations.find(q=>q.dealId===d.id) &&
-                      <button className="btn btn-sm" onClick={()=>setQuoteFor(d)}>Create quotation</button>}
-                    {state.quotations.find(q=>q.dealId===d.id) &&
-                      <button className="btn btn-sm btn-ghost" onClick={()=>viewQuotationFor(d)}>View quotation</button>}
-                    <RowActions onEdit={()=>setEditDeal(d)} onRemove={()=>setRemoveDeal(d)} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  ) : <span style={{fontSize:12.5}}>{state.employees.find(t=>t.id===d.owner)?.name || "—"}</span>}
+                </span>
+                <span onClick={e=>e.stopPropagation()}>
+                  <select value={d.stage} onChange={e=>dispatch({type:"UPDATE_DEAL", id:d.id, payload:{stage:e.target.value}})}
+                    style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:20, padding:"4px 8px", background:"var(--page)" }}>
+                    {stages.map(s=><option key={s}>{s}</option>)}
+                  </select>
+                </span>
+                <span style={{ display:"flex", gap:6, alignItems:"center", flexWrap:"wrap", marginLeft:"auto" }} onClick={ev=>ev.stopPropagation()}>
+                  {d.stage === "Open" && !state.quotations.find(q=>q.dealId===d.id) &&
+                    <button className="btn btn-sm" onClick={()=>setQuoteFor(d)}>Create quotation</button>}
+                  {state.quotations.find(q=>q.dealId===d.id) &&
+                    <button className="btn btn-sm btn-ghost" onClick={()=>viewQuotationFor(d)}>View quotation</button>}
+                  <RowActions onEdit={()=>setEditDeal(d)} onRemove={()=>setRemoveDeal(d)} />
+                </span>
+              </div>
+            ))}
           </div>)}
           <PaginationBar {...pg} />
         </div>
