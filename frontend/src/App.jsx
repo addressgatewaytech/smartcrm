@@ -10079,49 +10079,39 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
       )}
 
       {tab === "team" && teamView === "table" && (
-        <div className="agw-card" style={{ padding: 0 }}>
-          {filtered.length === 0 ? <Empty icon={Search} text="No team members match that search." /> : (
-          <div style={{ overflowX:"auto" }}>
-          <table className="agw-table" style={{ minWidth: 980 }}>
-            <thead><tr><th>#</th><th>Employee</th><th>Category</th><th>Department</th><th>Designation</th><th>Join date</th><th>Date of birth</th><th>Today</th><th>Leave balance</th><th>Docs</th><th>Actions</th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((e, i) => {
-                const status = onLeaveToday(e) ? "Leave" : todayStatusOf(e);
-                const flagged = e.docs.filter(d => docState(d.expiry).label !== "Valid").length;
-                return (
-                  <tr key={e.id}>
-                    <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                    <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}>
-                      {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{width:28,height:28,borderRadius:"50%",objectFit:"cover"}} /> : <span className="avatar" style={{width:28,height:28}}>{e.initials}</span>}
-                      {e.name}
-                    </td>
-                    <td><Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp></td>
-                    <td>{e.dept}</td>
-                    <td style={{fontSize:12.5}}>{e.designation}</td>
-                    <td className="mono" style={{fontSize:12}}>{e.joined ? fmtDate(e.joined) : "—"}</td>
-                    <td className="mono" style={{fontSize:12}}>{e.dateOfBirth ? fmtDate(e.dateOfBirth) : "—"}</td>
-                    <td><Stamp tone={attendanceTone(status)}>{status}</Stamp></td>
-                    <td>{e.leaveBalance}</td>
-                    <td>{flagged > 0 ? <Stamp tone="warning">{flagged} flagged</Stamp> : <Stamp tone="success">Clear</Stamp>}</td>
-                    <td style={{ whiteSpace:"nowrap" }}>
-                      {/* Icon-only, single-line action cluster — the old text-label buttons (View/Docs/
-                          Leave/Attendance) wrapped onto their own stacked lines and blew up row height.
-                          title + aria-label keep each icon button accessible without needing the label text. */}
-                      <span style={{ display:"inline-flex", gap:2 }} onClick={ev=>ev.stopPropagation()}>
-                        <button className="btn btn-sm btn-ghost" title="View profile" aria-label="View profile" onClick={()=>setViewCardFor(e)}><Eye size={13}/></button>
-                        <button className="btn btn-sm btn-ghost" title="Documents" aria-label="Documents" onClick={()=>setDocsFor(e)}><Files size={13}/></button>
-                        <button className="btn btn-sm btn-ghost" title="Leave" aria-label="Leave" onClick={()=>setLeaveFor(e)}><Clock size={13}/></button>
-                        {isAdmin && <button className="btn btn-sm btn-ghost" title="Attendance" aria-label="Attendance" onClick={()=>setAttendanceFor(e.id)}><CalendarClock size={13}/></button>}
-                        {isAdmin && <button className="btn btn-sm btn-ghost" title="Edit" aria-label="Edit" onClick={()=>setEditHrFor(e)}><Pencil size={13}/></button>}
-                        {isAdmin && e.id!==userId && <button className="btn btn-sm btn-ghost" title="Remove" aria-label="Remove" style={{color:"var(--danger)"}} onClick={()=>setRemoveUserFor(e)}><Trash2 size={13}/></button>}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </div>)}
+        <div>
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((e, i) => {
+              const status = onLeaveToday(e) ? "Leave" : todayStatusOf(e);
+              const flagged = e.docs.filter(d => docState(d.expiry).label !== "Valid").length;
+              return (
+                <div key={e.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+                  <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                  {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{width:32,height:32,borderRadius:"50%",objectFit:"cover",flexShrink:0}} /> : <span className="avatar" style={{width:32,height:32,flexShrink:0}}>{e.initials}</span>}
+                  <div style={{ flex:"1 1 220px", minWidth:0 }}>
+                    <div style={{ fontSize:13.5, fontWeight:500 }}>{e.name}</div>
+                    <div style={{ fontSize:11.5, color:"var(--ink-soft)" }}>
+                      {[e.dept, e.designation, e.joined && `Joined ${fmtDate(e.joined)}`, e.dateOfBirth && `DOB ${fmtDate(e.dateOfBirth)}`].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                  <Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp>
+                  <Stamp tone={attendanceTone(status)}>{status}</Stamp>
+                  <span style={{ fontSize:12, color:"var(--ink-soft)", whiteSpace:"nowrap" }}>{e.leaveBalance} leave</span>
+                  {flagged > 0 ? <Stamp tone="warning">{flagged} flagged</Stamp> : <Stamp tone="success">Clear</Stamp>}
+                  {/* Icon-only action cluster, pinned to the right — no stacked text labels, no grid cell to misalign. */}
+                  <span style={{ display:"inline-flex", gap:2, marginLeft:"auto", flexShrink:0 }} onClick={ev=>ev.stopPropagation()}>
+                    <button className="btn btn-sm btn-ghost" title="View profile" aria-label="View profile" onClick={()=>setViewCardFor(e)}><Eye size={13}/></button>
+                    <button className="btn btn-sm btn-ghost" title="Documents" aria-label="Documents" onClick={()=>setDocsFor(e)}><Files size={13}/></button>
+                    <button className="btn btn-sm btn-ghost" title="Leave" aria-label="Leave" onClick={()=>setLeaveFor(e)}><Clock size={13}/></button>
+                    {isAdmin && <button className="btn btn-sm btn-ghost" title="Attendance" aria-label="Attendance" onClick={()=>setAttendanceFor(e.id)}><CalendarClock size={13}/></button>}
+                    {isAdmin && <button className="btn btn-sm btn-ghost" title="Edit" aria-label="Edit" onClick={()=>setEditHrFor(e)}><Pencil size={13}/></button>}
+                    {isAdmin && e.id!==userId && <button className="btn btn-sm btn-ghost" title="Remove" aria-label="Remove" style={{color:"var(--danger)"}} onClick={()=>setRemoveUserFor(e)}><Trash2 size={13}/></button>}
+                  </span>
+                </div>
+              );
+            })}
+            {filtered.length === 0 && <Empty icon={Search} text="No team members match that search." />}
+          </div>
           <PaginationBar {...pg} />
         </div>
       )}
