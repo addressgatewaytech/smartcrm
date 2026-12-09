@@ -200,6 +200,11 @@ export const CSS = `
   .hr-page .agw-table tbody tr:nth-child(even) { background: var(--page); }
   .hr-page .agw-table tbody tr:hover { background: var(--gold-tint); }
 
+  /* Row-card lists (Team, Leads, Deals, Users & Roles, etc.) — one .agw-card per record instead
+     of a <table> row, so this gives back the same hover affordance .agw-table rows had. */
+  .row-card:hover { background: #FBFAF7; }
+  .hr-page .row-card:hover { background: var(--gold-tint); }
+
   .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500;
     padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--hair); background: var(--surface); color: var(--ink); transition: border-color .12s ease, background .12s ease; }
   .btn:hover { border-color: #C9C6BB; }
@@ -381,6 +386,7 @@ export const CSS = `
   html.dark .agw .stamp-neutral { background: #262E37; }
   html.dark .agw .pill { background: #262E37; }
   html.dark .agw .agw-table tbody tr:hover { background: #20272F; }
+  html.dark .agw .row-card:hover { background: #20272F; }
   html.dark .agw .side-note { background: #20272F; }
   html.dark .agw .checkbox { background: var(--surface); }
   html.dark .agw .board-col { background: #171D24; }
@@ -530,6 +536,7 @@ export const CSS = `
     border-radius: 14px; box-shadow: 0 6px 16px rgba(14,51,80,.08); }
   .agw .theme-glass-page .agw-table thead th { background: rgba(255,255,255,.4); }
   .agw .theme-glass-page .agw-table tbody tr:hover { background: rgba(15,153,179,.08); }
+  .agw .theme-glass-page .row-card:hover { background: rgba(15,153,179,.08); }
   .agw .theme-glass-page .pill { background: rgba(15,153,179,.12); color: #0B7E93; }
   @media (max-width: 860px) {
     .agw .theme-glass-page { margin: -14px; padding: 14px; min-height: calc(100% + 28px); }
@@ -569,6 +576,7 @@ export const CSS = `
   html.dark .agw .theme-glass-page .job-card { background: rgba(27,33,40,.78); border-color: rgba(255,255,255,.1); box-shadow: none; }
   html.dark .agw .theme-glass-page .agw-table thead th { background: rgba(255,255,255,.04); }
   html.dark .agw .theme-glass-page .agw-table tbody tr:hover { background: rgba(15,153,179,.12); }
+  html.dark .agw .theme-glass-page .row-card:hover { background: rgba(15,153,179,.12); }
   html.dark .agw .theme-glass-page .pill { background: rgba(15,153,179,.2); color: #7FD4E3; }
   @media (max-width: 860px) {
     html.dark .agw-bottom-nav.theme-glass {
@@ -3354,7 +3362,7 @@ function LeadsPage({ state, dispatch, userId, role, setPage, onViewQuotation, gl
         {owned.length === 0 ? <div className="agw-card"><Empty icon={Users} text="No leads yet. Add your first enquiry." /></div> : (
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
           {pg.pageRows.map((l, i) => (
-            <div key={l.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", ...(l.status === "Converted" ? { background: "var(--success-tint)" } : {}) }}>
+            <div key={l.id} className="agw-card row-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", ...(l.status === "Converted" ? { background: "var(--success-tint)" } : {}) }}>
               <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
               <div style={{ flex:"1 1 200px", minWidth:0 }}>
                 <div style={{ fontSize:13.5, fontWeight:500 }}>{l.name}</div>
@@ -3683,7 +3691,7 @@ function DealsPage({ state, dispatch, setPage, onViewQuotation, role, userId, gl
           {deals.length === 0 ? <div className="agw-card"><Empty icon={Handshake} text="No deals yet. Convert a lead to get started." /></div> : (
           <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
             {pg.pageRows.map((d, i) => (
-              <div key={d.id} id={`deal-row-${d.id}`} className="agw-card"
+              <div key={d.id} id={`deal-row-${d.id}`} className="agw-card row-card"
                 style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap",
                   ...(dealHighlightStyle(d) || (d.stage === "Won" ? { background: "var(--success-tint)" } : {})) }}
                 onClick={()=>{ if (highlightDealId===d.id) setHighlightDealId(null); }}>
@@ -8171,28 +8179,27 @@ function TenantManagementPage({ state, dispatch, role, glassTheme }) {
       <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:14 }}>
         <button className="btn btn-primary" onClick={()=>setShowNew(true)}><Plus size={15}/> Add room / tenant</button>
       </div>
-      <div className="agw-card" style={{ padding:0 }}>
-        {tenants.length === 0 ? <Empty icon={Building2} text="No rooms added yet." /> : (
-          <div style={{ overflowX:"auto" }}>
-          <table className="agw-table">
-            <thead><tr><th>#</th><th>Room</th><th>Tenant</th><th>Monthly Rent</th><th>Status</th><th>Balance</th><th></th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((t, i) => {
-                const balance = balanceOf(t);
-                return (
-                  <tr key={t.id} onClick={()=>setOpenId(t.id)} style={{ cursor:"pointer" }}>
-                    <td className="mono" style={{ fontSize:12, color:"var(--ink-soft)" }}>{pg.start + i + 1}</td>
-                    <td>{t.room}</td>
-                    <td>{t.tenantName}<div className="mono" style={{ fontSize:11, color:"var(--ink-soft)" }}>{t.id}</div></td>
-                    <td className="mono">{money(t.monthlyRent)}</td>
-                    <td><Stamp tone={t.status==="Vacated" ? "neutral" : "success"}>{t.status}</Stamp></td>
-                    <td className="mono" style={{ color: balance > 0 ? "var(--danger)" : "var(--success)" }}>{money(balance)}</td>
-                    <td onClick={e=>e.stopPropagation()}>{isAdmin && <RowActions onRemove={()=>setRemoveTenant(t)} />}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <div>
+        {tenants.length === 0 ? <div className="agw-card"><Empty icon={Building2} text="No rooms added yet." /></div> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((t, i) => {
+              const balance = balanceOf(t);
+              return (
+                <div key={t.id} className="agw-card row-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", cursor:"pointer" }}
+                  onClick={()=>setOpenId(t.id)}>
+                  <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                  <div style={{ flex:"1 1 160px", minWidth:0, fontSize:13.5, fontWeight:500 }}>{t.room}</div>
+                  <div style={{ flex:"1 1 180px", minWidth:0 }}>
+                    <div style={{ fontSize:13.5 }}>{t.tenantName}</div>
+                    <div className="mono" style={{ fontSize:11, color:"var(--ink-soft)" }}>{t.id}</div>
+                  </div>
+                  <span className="mono" style={{ fontSize:13 }}>{money(t.monthlyRent)}</span>
+                  <Stamp tone={t.status==="Vacated" ? "neutral" : "success"}>{t.status}</Stamp>
+                  <span className="mono" style={{ fontSize:13, color: balance > 0 ? "var(--danger)" : "var(--success)" }}>{money(balance)}</span>
+                  {isAdmin && <span style={{ marginLeft:"auto" }} onClick={e=>e.stopPropagation()}><RowActions onRemove={()=>setRemoveTenant(t)} /></span>}
+                </div>
+              );
+            })}
           </div>
         )}
         <PaginationBar {...pg} />
@@ -8258,30 +8265,23 @@ function RecruitmentPage({ state, dispatch }) {
       <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:14 }}>
         <button className="btn btn-primary" onClick={()=>setShowNew(true)}><Plus size={15}/> Add candidate</button>
       </div>
-      <div className="agw-card" style={{ padding:0 }}>
-        {candidates.length === 0 ? <Empty icon={UserSearch} text="No candidates added yet." /> : (
-          <div style={{ overflowX:"auto" }}>
-          <table className="agw-table">
-            <thead><tr><th>#</th><th>Name</th><th>Position</th><th>Mobile</th><th>Email</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((c, i) => (
-                <tr key={c.id}>
-                  <td className="mono" style={{ fontSize:12, color:"var(--ink-soft)" }}>{pg.start + i + 1}</td>
-                  <td>{c.name}</td>
-                  <td style={{ fontSize:12.5 }}>{c.position || "—"}</td>
-                  <td className="mono" style={{ fontSize:12 }}>{c.mobile || "—"}</td>
-                  <td style={{ fontSize:12.5 }}>{c.email || "—"}</td>
-                  <td>
-                    <select value={c.status} onChange={e=>dispatch({type:"UPDATE_CANDIDATE_STATUS", id:c.id, status:e.target.value})}
-                      style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:20, padding:"4px 8px", background:"var(--page)" }}>
-                      {CANDIDATE_STATUSES.map(s=><option key={s}>{s}</option>)}
-                    </select>
-                  </td>
-                  <td><RowActions onEdit={()=>setEditCandidate(c)} onRemove={()=>setRemoveCandidate(c)} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div>
+        {candidates.length === 0 ? <div className="agw-card"><Empty icon={UserSearch} text="No candidates added yet." /></div> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((c, i) => (
+              <div key={c.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+                <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                <div style={{ flex:"1 1 160px", minWidth:0, fontSize:13.5, fontWeight:500 }}>{c.name}</div>
+                <div style={{ flex:"1 1 220px", minWidth:0, fontSize:12, color:"var(--ink-soft)" }}>
+                  {[c.position, c.mobile, c.email].filter(Boolean).join(" · ") || "—"}
+                </div>
+                <select value={c.status} onChange={e=>dispatch({type:"UPDATE_CANDIDATE_STATUS", id:c.id, status:e.target.value})}
+                  style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:20, padding:"4px 8px", background:"var(--page)" }}>
+                  {CANDIDATE_STATUSES.map(s=><option key={s}>{s}</option>)}
+                </select>
+                <span style={{ marginLeft:"auto" }}><RowActions onEdit={()=>setEditCandidate(c)} onRemove={()=>setRemoveCandidate(c)} /></span>
+              </div>
+            ))}
           </div>
         )}
         <PaginationBar {...pg} />
@@ -10078,7 +10078,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
               const status = onLeaveToday(e) ? "Leave" : todayStatusOf(e);
               const flagged = e.docs.filter(d => docState(d.expiry).label !== "Valid").length;
               return (
-                <div key={e.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+                <div key={e.id} className="agw-card row-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
                   <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
                   {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{width:32,height:32,borderRadius:"50%",objectFit:"cover",flexShrink:0}} /> : <span className="avatar" style={{width:32,height:32,flexShrink:0}}>{e.initials}</span>}
                   <div style={{ flex:"1 1 220px", minWidth:0 }}>
@@ -11952,26 +11952,22 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
       {tab === "approval" && <ApprovalWorkflowPage state={state} dispatch={dispatch} role={role} />}
 
       {tab === "users" && <>
-      <div className="agw-card" style={{ padding: 0 }}>
-        <table className="agw-table">
-          <thead><tr><th>#</th><th>User</th><th>Roles</th><th>Category</th><th>Department</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            {pg.pageRows.map((e, i) => (
-              <tr key={e.id} style={e.active === false ? { opacity:0.6 } : undefined}>
-                <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{e.initials}</span>{e.name}</td>
-                <td style={{display:"flex",gap:4,flexWrap:"wrap"}}>{e.roles.map(r=><span key={r} className="pill">{ROLE_LABEL[r]}</span>)}</td>
-                <td><Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp></td>
-                <td>{e.dept}</td>
-                <td>{e.active === false ? <Stamp tone="neutral">Deactivated</Stamp> : <Stamp tone="success">Active</Stamp>}</td>
-                <td style={{ display:"flex", gap:6, alignItems:"center" }}>
-                  <button className="btn btn-sm" onClick={()=>dispatch({type:"TOGGLE_USER_ACTIVE", id:e.id})}>{e.active===false ? "Reactivate" : "Deactivate"}</button>
-                  <RowActions onEdit={()=>openEdit(e)} onRemove={()=>setRemoveUser(e)} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {pg.pageRows.map((e, i) => (
+          <div key={e.id} className="agw-card row-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", ...(e.active === false ? { opacity:0.6 } : {}) }}>
+            <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+            <span className="avatar" style={{ flexShrink:0 }}>{e.initials}</span>
+            <div style={{ flex:"1 1 180px", minWidth:0, fontSize:13.5, fontWeight:500, whiteSpace:"nowrap" }}>{e.name}</div>
+            <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>{e.roles.map(r=><span key={r} className="pill">{ROLE_LABEL[r]}</span>)}</div>
+            <Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp>
+            <span style={{ fontSize:12.5 }}>{e.dept}</span>
+            {e.active === false ? <Stamp tone="neutral">Deactivated</Stamp> : <Stamp tone="success">Active</Stamp>}
+            <span style={{ display:"flex", gap:6, alignItems:"center", marginLeft:"auto" }}>
+              <button className="btn btn-sm" onClick={()=>dispatch({type:"TOGGLE_USER_ACTIVE", id:e.id})}>{e.active===false ? "Reactivate" : "Deactivate"}</button>
+              <RowActions onEdit={()=>openEdit(e)} onRemove={()=>setRemoveUser(e)} />
+            </span>
+          </div>
+        ))}
         <PaginationBar {...pg} />
       </div>
       </>}
