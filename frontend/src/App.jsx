@@ -5433,22 +5433,20 @@ function ItemCatalogManager({ catalog, services, dispatch }) {
       )}
 
       {catalog.length === 0 ? <Empty icon={FileText} text="No catalog items yet." /> : (
-        <table className="agw-table">
-          <thead><tr><th>Name</th><th>Fee type</th><th>Price</th><th>Service</th><th></th></tr></thead>
-          <tbody>
-            {catalog.map(c => (
-              <tr key={c.id}>
-                <td>{c.name}{c.note && <div style={{fontSize:11, color:"var(--ink-soft)"}}>{c.note}</div>}</td>
-                <td><Stamp tone={c.feeType==="Government Fee" ? "neutral" : "success"}>{c.feeType}</Stamp></td>
-                <td className="mono">{money(c.price)}</td>
-                <td>{c.service || <span style={{color:"var(--ink-soft)"}}>All services</span>}</td>
-                <td>
-                  <RowActions onEdit={()=>startEdit(c)} onRemove={()=>setRemoving(c)} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {catalog.map(c => (
+            <div key={c.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+              <div style={{ flex:"1 1 200px", minWidth:0 }}>
+                <div style={{ fontSize:13.5, fontWeight:500 }}>{c.name}</div>
+                {c.note && <div style={{fontSize:11, color:"var(--ink-soft)"}}>{c.note}</div>}
+              </div>
+              <Stamp tone={c.feeType==="Government Fee" ? "neutral" : "success"}>{c.feeType}</Stamp>
+              <span className="mono" style={{fontSize:13}}>{money(c.price)}</span>
+              <span style={{fontSize:12.5}}>{c.service || <span style={{color:"var(--ink-soft)"}}>All services</span>}</span>
+              <span style={{ marginLeft:"auto" }}><RowActions onEdit={()=>startEdit(c)} onRemove={()=>setRemoving(c)} /></span>
+            </div>
+          ))}
+        </div>
       )}
       {removing && <ConfirmModal title={`Remove "${removing.name}"?`} body="It stays out of the catalog picker going forward — quotations that already used it are not affected."
         onConfirm={()=>dispatch({type:"REMOVE_ITEM_CATALOG_ENTRY", id:removing.id})} onClose={()=>setRemoving(null)} />}
@@ -6258,44 +6256,47 @@ function CustomerDetailModal({ customer: c, state, dispatch, role, userId, setPa
         <CloudLinkButton big url={c.cloudLink} onSave={(url)=>dispatch({type:"SET_CUSTOMER_CLOUD_LINK", id:c.id, url})} />
       </div>
 
-      <table className="agw-table">
-        <thead><tr><th>Document</th><th>Number</th><th>Expiry</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          {/* CR, CP, EC always listed first in that fixed order, then anything else (e.g. "Other"
-              documents) in whatever order they were added — the raw docs array's order isn't
-              guaranteed to match, since it just reflects however the rows happened to be stored. */}
-          {[...c.docs].sort((a,b) => {
-            const ia = COMPULSORY_KYC_TYPES.indexOf(a.type), ib = COMPULSORY_KYC_TYPES.indexOf(b.type);
-            if (ia===-1 && ib===-1) return 0;
-            if (ia===-1) return 1;
-            if (ib===-1) return -1;
-            return ia-ib;
-          }).map(d => {
-            // A compulsory type with no expiry yet is a still-empty placeholder, not literally
-            // "Expired" — docState(null) would otherwise read that way (day-math against epoch).
-            const st = d.expiry ? docState(d.expiry) : { label: "Missing", cls: "stamp-warning" };
-            if (inlineEditDocId === d.id) {
-              return <tr key={d.id}>
-                <td>{d.type}</td>
-                <td><input value={inlineEditValues.number} style={{ fontSize:13, padding:"5px 7px" }}
-                  onChange={e=>setInlineEditValues(v=>({...v, number:e.target.value}))} /></td>
-                <td><input type="date" value={inlineEditValues.expiry} style={{ fontSize:13, padding:"5px 7px" }}
-                  onChange={e=>setInlineEditValues(v=>({...v, expiry:e.target.value}))} /></td>
-                <td><Stamp tone={st.cls.replace("stamp-","")}>{st.label}</Stamp></td>
-                <td style={{ display:"flex", gap:2 }}>
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {/* CR, CP, EC always listed first in that fixed order, then anything else (e.g. "Other"
+            documents) in whatever order they were added — the raw docs array's order isn't
+            guaranteed to match, since it just reflects however the rows happened to be stored. */}
+        {[...c.docs].sort((a,b) => {
+          const ia = COMPULSORY_KYC_TYPES.indexOf(a.type), ib = COMPULSORY_KYC_TYPES.indexOf(b.type);
+          if (ia===-1 && ib===-1) return 0;
+          if (ia===-1) return 1;
+          if (ib===-1) return -1;
+          return ia-ib;
+        }).map(d => {
+          // A compulsory type with no expiry yet is a still-empty placeholder, not literally
+          // "Expired" — docState(null) would otherwise read that way (day-math against epoch).
+          const st = d.expiry ? docState(d.expiry) : { label: "Missing", cls: "stamp-warning" };
+          if (inlineEditDocId === d.id) {
+            return (
+              <div key={d.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+                <span style={{ flex:"1 1 120px", minWidth:0, fontSize:13.5, fontWeight:500 }}>{d.type}</span>
+                <input value={inlineEditValues.number} style={{ fontSize:13, padding:"5px 7px", flex:"1 1 140px" }}
+                  onChange={e=>setInlineEditValues(v=>({...v, number:e.target.value}))} />
+                <input type="date" value={inlineEditValues.expiry} style={{ fontSize:13, padding:"5px 7px" }}
+                  onChange={e=>setInlineEditValues(v=>({...v, expiry:e.target.value}))} />
+                <Stamp tone={st.cls.replace("stamp-","")}>{st.label}</Stamp>
+                <span style={{ display:"flex", gap:2, marginLeft:"auto" }}>
                   <button className="btn btn-sm btn-ghost" title="Save" disabled={!canSaveInlineEditDoc(d)} onClick={()=>saveInlineEditDoc(d)}><Check size={14}/></button>
                   <button className="btn btn-sm btn-ghost" title="Cancel" onClick={cancelInlineEditDoc}><X size={14}/></button>
-                </td>
-              </tr>;
-            }
-            return <tr key={d.id}>
-              <td>{d.type}</td><td className="mono" style={{display:"flex",alignItems:"center",gap:4}}>{d.number}<CopyButton value={d.number} /></td><td className="mono" style={{fontSize:12}}>{d.expiry ? fmtDate(d.expiry) : "—"}</td>
-              <td><Stamp tone={st.cls.replace("stamp-","")}>{st.label}</Stamp></td>
-              <td><RowActions onEdit={()=>startInlineEditDoc(d)} onRemove={()=>setRemoveDoc(d)} /></td>
-            </tr>;
-          })}
-        </tbody>
-      </table>
+                </span>
+              </div>
+            );
+          }
+          return (
+            <div key={d.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+              <span style={{ flex:"1 1 120px", minWidth:0, fontSize:13.5, fontWeight:500 }}>{d.type}</span>
+              <span className="mono" style={{display:"flex",alignItems:"center",gap:4,fontSize:13}}>{d.number}<CopyButton value={d.number} /></span>
+              <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>{d.expiry ? fmtDate(d.expiry) : "—"}</span>
+              <Stamp tone={st.cls.replace("stamp-","")}>{st.label}</Stamp>
+              <span style={{ marginLeft:"auto" }}><RowActions onEdit={()=>startInlineEditDoc(d)} onRemove={()=>setRemoveDoc(d)} /></span>
+            </div>
+          );
+        })}
+      </div>
 
       <div className="agw-card" style={{ marginTop: 16 }}>
         <strong style={{ fontSize: 13 }}>Add KYC document</strong>
@@ -6562,22 +6563,20 @@ function CustomerDashboard({ customer: c, state, dispatch, role, userId }) {
       </div>
 
       <div style={{ marginBottom: 8 }}><strong style={{ fontSize:13 }}>Quotations</strong> <span className="pill">{quotations.length} total</span></div>
-      <div className="agw-card" style={{ padding:0, marginBottom:18 }}>
-        {quotations.length === 0 ? <Empty icon={FileText} text="No quotations for this customer yet." /> : (
-        <table className="agw-table">
-          <thead><tr><th>Quotation</th><th>Service</th><th>Amount</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            {quotations.map(q => (
-              <tr key={q.id} style={{ cursor:"pointer" }} onClick={()=>setOpenQuoteId(q.id)}>
-                <td className="mono">{q.id}</td>
-                <td style={{maxWidth:160}}>{q.items[0]?.service || "—"}</td>
-                <td className="mono">{money(quoteTotal(q))}</td>
-                <td><Stamp tone={statusTone(q.status)}>{q.status}</Stamp></td>
-                <td><button className="btn btn-sm btn-ghost" onClick={(e)=>{ e.stopPropagation(); setOpenQuoteId(q.id); }}><FileText size={13}/> View</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>)}
+      <div style={{ marginBottom:18 }}>
+        {quotations.length === 0 ? <div className="agw-card"><Empty icon={FileText} text="No quotations for this customer yet." /></div> : (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {quotations.map(q => (
+            <div key={q.id} className="agw-card row-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", cursor:"pointer" }}
+              onClick={()=>setOpenQuoteId(q.id)}>
+              <span className="mono" style={{flex:"1 1 100px", minWidth:0}}>{q.id}</span>
+              <span style={{flex:"1 1 160px", minWidth:0, fontSize:12.5, color:"var(--ink-soft)"}}>{q.items[0]?.service || "—"}</span>
+              <span className="mono" style={{fontSize:13}}>{money(quoteTotal(q))}</span>
+              <Stamp tone={statusTone(q.status)}>{q.status}</Stamp>
+              <span style={{ marginLeft:"auto" }}><button className="btn btn-sm btn-ghost" onClick={(e)=>{ e.stopPropagation(); setOpenQuoteId(q.id); }}><FileText size={13}/> View</button></span>
+            </div>
+          ))}
+        </div>)}
       </div>
 
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom: 8 }}>
@@ -6639,23 +6638,21 @@ function CustomerDashboard({ customer: c, state, dispatch, role, userId }) {
         <strong style={{ fontSize:13 }}>Job Cards</strong> <span className="pill">{jobCards.length} total</span>
         {Object.entries(jobStatusCounts).map(([st,ct]) => <span key={st} className="pill" style={{marginLeft:4}}>{st}: {ct}</span>)}
       </div>
-      <div className="agw-card" style={{ padding:0 }}>
-        {jobCards.length === 0 ? <Empty icon={ClipboardList} text="No job cards for this customer yet." /> : (
-        <table className="agw-table">
-          <thead><tr><th>Job card number</th><th>Service</th><th>Priority</th><th>Target date</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            {jobCards.map(j => (
-              <tr key={j.id} style={{ cursor:"pointer" }} onClick={()=>setOpenJobId(j.id)}>
-                <td className="mono">{j.id}</td>
-                <td style={{maxWidth:200}}>{j.service}</td>
-                <td>{j.priority}</td>
-                <td className="mono" style={{fontSize:12}}>{fmtDate(j.targetDate)}</td>
-                <td><Stamp tone={statusTone(j.status)}>{j.status}</Stamp></td>
-                <td><button className="btn btn-sm btn-ghost" onClick={(e)=>{ e.stopPropagation(); setOpenJobId(j.id); }}><FileText size={13}/> View</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>)}
+      <div>
+        {jobCards.length === 0 ? <div className="agw-card"><Empty icon={ClipboardList} text="No job cards for this customer yet." /></div> : (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {jobCards.map(j => (
+            <div key={j.id} className="agw-card row-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", cursor:"pointer" }}
+              onClick={()=>setOpenJobId(j.id)}>
+              <span className="mono" style={{flex:"1 1 100px", minWidth:0}}>{j.id}</span>
+              <span style={{flex:"1 1 180px", minWidth:0, fontSize:12.5, color:"var(--ink-soft)"}}>{j.service}</span>
+              <span style={{fontSize:12.5}}>{j.priority}</span>
+              <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>{fmtDate(j.targetDate)}</span>
+              <Stamp tone={statusTone(j.status)}>{j.status}</Stamp>
+              <span style={{ marginLeft:"auto" }}><button className="btn btn-sm btn-ghost" onClick={(e)=>{ e.stopPropagation(); setOpenJobId(j.id); }}><FileText size={13}/> View</button></span>
+            </div>
+          ))}
+        </div>)}
       </div>
 
       {openQuote && <QuoteDetailModal quotation={openQuote} state={state} dispatch={dispatch} role={role} userId={userId} customerOptions={customerOptions} templates={state.quotationTemplates} onClose={()=>setOpenQuoteId(null)} />}
@@ -6762,33 +6759,37 @@ function SubscriptionsPage({ state, dispatch, role, userId, glassTheme }) {
       </div>
 
       {tab === "subscriptions" && (
-        <div className="agw-card" style={{ padding: 0 }}>
-          {visibleSubs.length === 0 ? <Empty icon={Repeat} text="No subscriptions yet — start one from the Growth Partner Program." /> : (
-          <table className="agw-table">
-            <thead><tr><th>#</th><th>Customer</th><th>Plan</th><th>Tier</th><th>Annual fee</th><th>Start</th><th>Expiry</th><th>Job cards used</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((sub, i) => {
-                const tierDef = state.subscriptionPlans[sub.plan]?.tiers.find(t=>t.name===sub.tier);
-                const status = subStatusOf(sub);
-                const used = subTransactionsUsed(sub, state);
-                const over = tierDef && used > tierDef.transactionsIncluded;
-                return (
-                  <tr key={sub.id} onClick={()=>setDetailFor(sub)}>
-                    <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                    <td>{sub.customer}<div className="mono" style={{fontSize:11,color:"var(--ink-soft)"}}>{sub.id}</div></td>
-                    <td>{sub.plan}</td>
-                    <td><span className="pill">{sub.tier}</span></td>
-                    <td className="mono">{money(sub.annualFee)}</td>
-                    <td className="mono" style={{fontSize:12}}>{fmtDate(sub.startDate)}</td>
-                    <td className="mono" style={{fontSize:12}}>{fmtDate(sub.expiryDate)}</td>
-                    <td style={{fontSize:12, color: over ? "var(--danger)" : "inherit"}}>{tierDef?.transactionsIncluded != null ? `${used}/${tierDef.transactionsIncluded} job cards${over ? " ⚠" : ""}` : "—"}</td>
-                    <td><Stamp tone={subStatusTone(status)}>{status}</Stamp></td>
-                    <td><RowActions onEdit={isAdmin ? ()=>{ setEditSub(sub); } : null} onRemove={isAdmin ? ()=>setRemoveSub(sub) : null} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>)}
+        <div>
+          {visibleSubs.length === 0 ? <div className="agw-card"><Empty icon={Repeat} text="No subscriptions yet — start one from the Growth Partner Program." /></div> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((sub, i) => {
+              const tierDef = state.subscriptionPlans[sub.plan]?.tiers.find(t=>t.name===sub.tier);
+              const status = subStatusOf(sub);
+              const used = subTransactionsUsed(sub, state);
+              const over = tierDef && used > tierDef.transactionsIncluded;
+              return (
+                <div key={sub.id} className="agw-card row-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", cursor:"pointer" }}
+                  onClick={()=>setDetailFor(sub)}>
+                  <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                  <div style={{ flex:"1 1 180px", minWidth:0 }}>
+                    <div style={{ fontSize:13.5, fontWeight:500 }}>{sub.customer}</div>
+                    <div className="mono" style={{ fontSize:11, color:"var(--ink-soft)" }}>{sub.id}</div>
+                  </div>
+                  <div style={{ flex:"1 1 200px", minWidth:0, fontSize:12, color:"var(--ink-soft)" }}>
+                    {sub.plan} · <span className="pill">{sub.tier}</span> · Start {fmtDate(sub.startDate)} · Expires {fmtDate(sub.expiryDate)}
+                  </div>
+                  <span className="mono" style={{fontSize:13}}>{money(sub.annualFee)}</span>
+                  <span style={{fontSize:12, color: over ? "var(--danger)" : "var(--ink-soft)", whiteSpace:"nowrap"}}>
+                    {tierDef?.transactionsIncluded != null ? `${used}/${tierDef.transactionsIncluded} job cards${over ? " ⚠" : ""}` : "—"}
+                  </span>
+                  <Stamp tone={subStatusTone(status)}>{status}</Stamp>
+                  <span style={{ marginLeft:"auto" }} onClick={e=>e.stopPropagation()}>
+                    <RowActions onEdit={isAdmin ? ()=>{ setEditSub(sub); } : null} onRemove={isAdmin ? ()=>setRemoveSub(sub) : null} />
+                  </span>
+                </div>
+              );
+            })}
+          </div>)}
           <PaginationBar {...pg} />
         </div>
       )}
@@ -7346,49 +7347,48 @@ function OrdersPage({ state, dispatch, role, highlightId, onHighlightHandled, se
           </button>
         </div>
       </div>
-      <div className="agw-card" style={{ padding: 0 }}>
-      {rows.length === 0 ? <Empty icon={ShoppingCart} text="No sales orders yet — approve a quotation to create one." /> : (
-      <table className="agw-table">
-        <thead><tr><th>#</th><th>Order</th><th>Created</th><th>Customer</th><th>Sales person</th><th>Service</th><th>Fee type</th><th>Amount (QAR)</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          {pg.pageRows.map((so, i) => {
-            const onboarded = isOnboarded(so.id);
-            const isHighlighted = highlightId === so.id;
-            return (
-            <tr key={so.id} id={`so-row-${so.id}`}
-              style={isHighlighted ? { background:"var(--gold-tint)", boxShadow:"inset 3px 0 0 var(--gold)" } : undefined}
-              onClick={isHighlighted ? () => onHighlightHandled?.() : undefined}>
-              <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-              <td className="mono">{so.id}</td>
-              <td>
-                <EditableCreatedDate value={so.createdAt} canEdit={canOnboard}
-                  onSave={(createdAt) => dispatch({ type: "UPDATE_SALES_ORDER", id: so.id, payload: { createdAt } })} />
-              </td>
-              <td>{so.customer}</td>
-              <td style={{fontSize:12.5}}>{so.salesPerson || "—"}</td>
-              <td style={{maxWidth:200}}>{so.service}{so.packageTier && <span className="pill" style={{ marginLeft:6, background:"var(--gold-tint)", color:"var(--gold-dark)", fontSize:10 }}>{so.packageTier}</span>}</td>
-              <td><Stamp tone={so.feeType==="Government Fee" ? "neutral" : "success"}>{so.feeType || "Professional Fee"}</Stamp></td>
-              <td className="mono">{money(so.amount)}</td>
-              <td><Stamp tone={onboarded ? "success" : "warning"}>{onboarded ? "Onboarded" : "Pending onboarding"}</Stamp></td>
-              <td style={{ display:"flex", gap:6, alignItems:"center" }}>
-                {!onboarded && canOnboard && <button className="btn btn-sm btn-primary" disabled={onboardingId===so.id} onClick={async ()=>{
-                  setOnboardingId(so.id);
-                  try {
-                    const r = await dispatch({type:"ONBOARD_CLIENT", salesOrderId:so.id});
-                    if (r?.invoiceId) { onInvoiceCreated?.(r.invoiceId); setPage?.("invoices"); }
-                  } finally {
-                    setOnboardingId(null);
-                  }
-                }}>{onboardingId===so.id ? "Onboarding…" : "Onboard client → create invoice & job"}</button>}
-                {!onboarded && !canOnboard && <span className="pill">Awaiting Accounts</span>}
-                {onboarded && <span className="pill"><BadgeCheck size={12} style={{verticalAlign:-2}}/> Invoice & job card created</span>}
-                <button className="btn btn-sm btn-ghost" onClick={()=>setPdfSo(so)}><FileText size={13}/> PDF</button>
-                {isAdmin && <RowActions onRemove={()=>setRemoveSo(so)} />}
-              </td>
-            </tr>
-          );})}
-        </tbody>
-      </table>)}
+      <div>
+      {rows.length === 0 ? <div className="agw-card"><Empty icon={ShoppingCart} text="No sales orders yet — approve a quotation to create one." /></div> : (
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {pg.pageRows.map((so, i) => {
+          const onboarded = isOnboarded(so.id);
+          const isHighlighted = highlightId === so.id;
+          return (
+          <div key={so.id} id={`so-row-${so.id}`} className="agw-card"
+            style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap",
+              ...(isHighlighted ? { background:"var(--gold-tint)", boxShadow:"inset 3px 0 0 var(--gold)" } : {}) }}
+            onClick={isHighlighted ? () => onHighlightHandled?.() : undefined}>
+            <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+            <div style={{ flex:"1 1 180px", minWidth:0 }}>
+              <div className="mono" style={{ fontSize:13 }}>{so.id}</div>
+              <div style={{ fontSize:12, color:"var(--ink-soft)" }}>{so.customer}</div>
+            </div>
+            <div style={{ flex:"1 1 200px", minWidth:0, fontSize:12, color:"var(--ink-soft)" }}>
+              <EditableCreatedDate value={so.createdAt} canEdit={canOnboard}
+                onSave={(createdAt) => dispatch({ type: "UPDATE_SALES_ORDER", id: so.id, payload: { createdAt } })} /> · {so.salesPerson || "—"} · {so.service}
+              {so.packageTier && <span className="pill" style={{ marginLeft:6, background:"var(--gold-tint)", color:"var(--gold-dark)", fontSize:10 }}>{so.packageTier}</span>}
+            </div>
+            <Stamp tone={so.feeType==="Government Fee" ? "neutral" : "success"}>{so.feeType || "Professional Fee"}</Stamp>
+            <span className="mono" style={{fontSize:13}}>{money(so.amount)}</span>
+            <Stamp tone={onboarded ? "success" : "warning"}>{onboarded ? "Onboarded" : "Pending onboarding"}</Stamp>
+            <span style={{ display:"flex", gap:6, alignItems:"center", flexWrap:"wrap", marginLeft:"auto" }} onClick={e=>e.stopPropagation()}>
+              {!onboarded && canOnboard && <button className="btn btn-sm btn-primary" disabled={onboardingId===so.id} onClick={async ()=>{
+                setOnboardingId(so.id);
+                try {
+                  const r = await dispatch({type:"ONBOARD_CLIENT", salesOrderId:so.id});
+                  if (r?.invoiceId) { onInvoiceCreated?.(r.invoiceId); setPage?.("invoices"); }
+                } finally {
+                  setOnboardingId(null);
+                }
+              }}>{onboardingId===so.id ? "Onboarding…" : "Onboard client → create invoice & job"}</button>}
+              {!onboarded && !canOnboard && <span className="pill">Awaiting Accounts</span>}
+              {onboarded && <span className="pill"><BadgeCheck size={12} style={{verticalAlign:-2}}/> Invoice & job card created</span>}
+              <button className="btn btn-sm btn-ghost" onClick={()=>setPdfSo(so)}><FileText size={13}/> PDF</button>
+              {isAdmin && <RowActions onRemove={()=>setRemoveSo(so)} />}
+            </span>
+          </div>
+        );})}
+      </div>)}
       <PaginationBar {...pg} />
       {removeSo && <ConfirmModal title={`Remove sales order ${removeSo.id}?`} body={`${removeSo.customer} — ${money(removeSo.amount)}. Any invoice or job card already created from it is kept, just unlinked. This can't be undone.`}
         onConfirm={()=>{ dispatch({type:"DELETE_SALES_ORDER", id:removeSo.id}); setRemoveSo(null); }} onClose={()=>setRemoveSo(null)} />}
@@ -8564,43 +8564,42 @@ function ChequesTab({ state, dispatch }) {
         </select>
         <button className="btn btn-primary" onClick={()=>setShowNew(true)}><Plus size={15}/> New cheque</button>
       </div>
-      <div className="agw-card" style={{ padding: 0 }}>
-        {filtered.length === 0 ? <Empty icon={Landmark} text="No cheques recorded yet." /> : (
-          <div style={{ overflowX:"auto" }}>
-          <table className="agw-table" style={{ minWidth: 960 }}>
-            <thead><tr><th>#</th><th>Direction</th><th>Cheque #</th><th>Bank</th><th>Party</th><th>Amount</th><th>Cheque date</th><th>Deposit date</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((c, i) => {
-                const due = dueState(c.depositDate);
-                const resolved = ["Deposited","Cleared","Bounced","Cancelled"].includes(c.status);
-                return (
-                  <tr key={c.id}>
-                    <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                    <td><Stamp tone={c.direction==="Incoming"?"success":"info"}>{c.direction}</Stamp></td>
-                    <td className="mono">{c.chequeNumber}</td>
-                    <td style={{fontSize:12.5}}>{c.bankName || "—"}</td>
-                    <td>{c.partyName}{c.purpose ? <div style={{fontSize:11.5,color:"var(--ink-soft)"}}>{c.purpose}</div> : null}</td>
-                    <td className="mono">{money(c.amount)}</td>
-                    <td className="mono" style={{fontSize:12}}>{c.chequeDate ? fmtDate(c.chequeDate) : "—"}</td>
-                    <td className="mono" style={{fontSize:12}}>{fmtDate(c.depositDate)}</td>
-                    <td>
-                      <Stamp tone={c.status==="Cleared"?"success":c.status==="Bounced"?"danger":c.status==="Cancelled"?"neutral":c.status==="Deposited"?"info":due.cls.replace("stamp-","")}>
-                        {resolved ? c.status : due.label}
-                      </Stamp>
-                    </td>
-                    <td style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
-                      {!resolved && <>
-                        <button className="btn btn-sm btn-ghost" onClick={()=>setStatus(c,"Deposited")}>Mark deposited</button>
-                        <button className="btn btn-sm btn-ghost" onClick={()=>setStatus(c,"Cleared")}>Mark cleared</button>
-                        <button className="btn btn-sm btn-ghost" style={{color:"var(--danger)"}} onClick={()=>setStatus(c,"Bounced")}>Bounced</button>
-                      </>}
-                      <RowActions onRemove={()=>setRemoveCheque(c)} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <div>
+        {filtered.length === 0 ? <div className="agw-card"><Empty icon={Landmark} text="No cheques recorded yet." /></div> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((c, i) => {
+              const due = dueState(c.depositDate);
+              const resolved = ["Deposited","Cleared","Bounced","Cancelled"].includes(c.status);
+              return (
+                <div key={c.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+                  <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                  <Stamp tone={c.direction==="Incoming"?"success":"info"}>{c.direction}</Stamp>
+                  <div style={{ flex:"1 1 160px", minWidth:0 }}>
+                    <div className="mono" style={{fontSize:13}}>{c.chequeNumber}</div>
+                    <div style={{fontSize:11.5,color:"var(--ink-soft)"}}>{c.bankName || "—"}</div>
+                  </div>
+                  <div style={{ flex:"1 1 180px", minWidth:0 }}>
+                    <div style={{fontSize:13}}>{c.partyName}</div>
+                    {c.purpose ? <div style={{fontSize:11.5,color:"var(--ink-soft)"}}>{c.purpose}</div> : null}
+                  </div>
+                  <span className="mono" style={{fontSize:13}}>{money(c.amount)}</span>
+                  <span style={{fontSize:12,color:"var(--ink-soft)",whiteSpace:"nowrap"}}>
+                    {c.chequeDate ? fmtDate(c.chequeDate) : "—"} → {fmtDate(c.depositDate)}
+                  </span>
+                  <Stamp tone={c.status==="Cleared"?"success":c.status==="Bounced"?"danger":c.status==="Cancelled"?"neutral":c.status==="Deposited"?"info":due.cls.replace("stamp-","")}>
+                    {resolved ? c.status : due.label}
+                  </Stamp>
+                  <span style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center", marginLeft:"auto" }}>
+                    {!resolved && <>
+                      <button className="btn btn-sm btn-ghost" onClick={()=>setStatus(c,"Deposited")}>Mark deposited</button>
+                      <button className="btn btn-sm btn-ghost" onClick={()=>setStatus(c,"Cleared")}>Mark cleared</button>
+                      <button className="btn btn-sm btn-ghost" style={{color:"var(--danger)"}} onClick={()=>setStatus(c,"Bounced")}>Bounced</button>
+                    </>}
+                    <RowActions onRemove={()=>setRemoveCheque(c)} />
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
         <PaginationBar {...pg} />
@@ -8692,36 +8691,30 @@ function SoftwareSubscriptionsTab({ state, dispatch }) {
       <div style={{ display:"flex", justifyContent:"flex-end", marginBottom: 14 }}>
         <button className="btn btn-primary" onClick={()=>setShowNew(true)}><Plus size={15}/> New subscription</button>
       </div>
-      <div className="agw-card" style={{ padding: 0 }}>
-        {state.companySoftwareSubscriptions.length === 0 ? <Empty icon={Landmark} text="No software subscriptions tracked yet." /> : (
-          <div style={{ overflowX:"auto" }}>
-          <table className="agw-table" style={{ minWidth: 960 }}>
-            <thead><tr><th>#</th><th>Software</th><th>Vendor</th><th>Cost</th><th>Billing cycle</th><th>Renewal date</th><th>Status</th><th>Email reminder</th><th></th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((s, i) => {
-                const due = dueState(s.renewalDate);
-                return (
-                  <tr key={s.id}>
-                    <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                    <td>{s.softwareName}</td>
-                    <td style={{fontSize:12.5}}>{s.vendor || "—"}</td>
-                    <td className="mono">{money(s.cost)}</td>
-                    <td>{s.billingCycle}</td>
-                    <td className="mono" style={{fontSize:12}}>{fmtDate(s.renewalDate)}</td>
-                    <td><Stamp tone={s.status==="Cancelled"?"neutral":due.cls.replace("stamp-","")}>{s.status==="Cancelled"?"Cancelled":due.label}</Stamp></td>
-                    <td>
-                      <button type="button" className="btn btn-sm btn-ghost"
-                        title={s.emailNotify ? "Renewal reminder emails Admin/Accounts — click to turn off" : "Renewal reminder emails are off for this one — click to turn on"}
-                        onClick={()=>dispatch({type:"UPDATE_SOFTWARE_SUBSCRIPTION", id:s.id, payload:{emailNotify: !s.emailNotify}})}>
-                        {s.emailNotify ? <Bell size={14} style={{color:"var(--success)"}}/> : <BellOff size={14} style={{color:"var(--ink-soft)"}}/>}
-                      </button>
-                    </td>
-                    <td><RowActions onEdit={()=>setEditSub(s)} onRemove={()=>setRemoveSub(s)} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <div>
+        {state.companySoftwareSubscriptions.length === 0 ? <div className="agw-card"><Empty icon={Landmark} text="No software subscriptions tracked yet." /></div> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((s, i) => {
+              const due = dueState(s.renewalDate);
+              return (
+                <div key={s.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+                  <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                  <div style={{ flex:"1 1 180px", minWidth:0 }}>
+                    <div style={{fontSize:13.5, fontWeight:500}}>{s.softwareName}</div>
+                    <div style={{fontSize:11.5,color:"var(--ink-soft)"}}>{s.vendor || "—"} · {s.billingCycle}</div>
+                  </div>
+                  <span className="mono" style={{fontSize:13}}>{money(s.cost)}</span>
+                  <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>Renews {fmtDate(s.renewalDate)}</span>
+                  <Stamp tone={s.status==="Cancelled"?"neutral":due.cls.replace("stamp-","")}>{s.status==="Cancelled"?"Cancelled":due.label}</Stamp>
+                  <button type="button" className="btn btn-sm btn-ghost"
+                    title={s.emailNotify ? "Renewal reminder emails Admin/Accounts — click to turn off" : "Renewal reminder emails are off for this one — click to turn on"}
+                    onClick={()=>dispatch({type:"UPDATE_SOFTWARE_SUBSCRIPTION", id:s.id, payload:{emailNotify: !s.emailNotify}})}>
+                    {s.emailNotify ? <Bell size={14} style={{color:"var(--success)"}}/> : <BellOff size={14} style={{color:"var(--ink-soft)"}}/>}
+                  </button>
+                  <span style={{ marginLeft:"auto" }}><RowActions onEdit={()=>setEditSub(s)} onRemove={()=>setRemoveSub(s)} /></span>
+                </div>
+              );
+            })}
           </div>
         )}
         <PaginationBar {...pg} />
@@ -8909,45 +8902,41 @@ function JobsPage({ state, dispatch, role, userId, highlightId, onHighlightHandl
       </div>
 
       {view === "table" && (
-        <div className="agw-card" style={{ padding: 0 }}>
-          {visible.length === 0 ? <Empty icon={ClipboardList} text="No job cards yet." /> : (
-          <div style={{ overflowX:"auto" }}>
-          <table className="agw-table" style={{ minWidth: 980 }}>
-            <thead><tr><th>#</th><th>Job card</th><th>Age</th><th>Customer</th><th>Service</th><th>Lead by</th><th>Assigned</th><th>Checklist</th><th>Priority</th><th>Target date</th><th>Status</th></tr></thead>
-            <tbody>
-              {pg.pageRows.map((j, i) => {
-                const isHighlighted = highlightId === j.id;
-                return (
-                <tr key={j.id} id={`job-row-${j.id}`}
-                  style={isHighlighted ? { background:"var(--gold-tint)", boxShadow:"inset 3px 0 0 var(--gold)" } : undefined}
-                  onClick={()=>{ if (isHighlighted) onHighlightHandled?.(); openDetail(j); }}>
-                  <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                  <td className="mono">{j.id}</td>
-                  <td className="mono" style={{fontSize:12, whiteSpace:"nowrap"}}>{daysSince(j.createdAt)}d<div style={{fontSize:11,color:"var(--ink-soft)"}}>{fmtDate(j.createdAt)}</div></td>
-                  <td style={{ display:"flex", alignItems:"center", gap:6, maxWidth:200 }}>
-                    <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={j.customer}>{j.customer}</span>
-                    <SubscriptionBadge sub={activeSubscriptionFor(state, j)} jobCount={jobCountForCustomer(state, j)} />
-                    {isExtraJobForGrowthPartner(state, j) && <ExtraJobBadge/>}
-                  </td>
-                  <td style={{maxWidth:220, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap"}} title={`${j.service}${j.description && j.description.trim().toLowerCase() !== j.service.trim().toLowerCase() ? ` — ${j.description}` : ""}`}>
-                    <span style={{ display:"inline-block", width:8, height:8, borderRadius:"50%", background:jobCategoryColor(j.service, state.services), marginRight:6, border:"1px solid var(--hair)" }} />
-                    {j.service}{j.description && j.description.trim().toLowerCase() !== j.service.trim().toLowerCase() && ` — ${j.description}`}
-                  </td>
-                  <td style={{fontSize:12,color:"var(--ink-soft)", whiteSpace:"nowrap"}}>{j.leadCreatorName || "—"}</td>
-                  <td>
-                    <div className="avatars">
-                      {j.assignees.length === 0 ? <span className="pill">Unassigned</span> :
-                        j.assignees.map(a => <span className="avatar" key={a}>{state.employees.find(t=>t.id===a)?.initials}</span>)}
-                    </div>
-                  </td>
-                  <td>{j.checklist.filter(c=>c.done).length}/{j.checklist.length}</td>
-                  <td>{j.priority}</td>
-                  <td className="mono" style={{fontSize:12}}>{fmtDate(j.targetDate)}</td>
-                  <td><Stamp tone={statusTone(j.status)}>{j.status}</Stamp></td>
-                </tr>
-              );})}
-            </tbody>
-          </table>
+        <div>
+          {visible.length === 0 ? <div className="agw-card"><Empty icon={ClipboardList} text="No job cards yet." /></div> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {pg.pageRows.map((j, i) => {
+              const isHighlighted = highlightId === j.id;
+              return (
+              <div key={j.id} id={`job-row-${j.id}`} className="agw-card row-card"
+                style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", cursor:"pointer",
+                  ...(isHighlighted ? { background:"var(--gold-tint)", boxShadow:"inset 3px 0 0 var(--gold)" } : {}) }}
+                onClick={()=>{ if (isHighlighted) onHighlightHandled?.(); openDetail(j); }}>
+                <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+                <div style={{ flex:"1 1 160px", minWidth:0 }}>
+                  <div className="mono" style={{ fontSize:13 }}>{j.id}</div>
+                  <div style={{fontSize:11,color:"var(--ink-soft)"}}>{daysSince(j.createdAt)}d · {fmtDate(j.createdAt)}</div>
+                </div>
+                <div style={{ flex:"1 1 180px", minWidth:0, display:"flex", alignItems:"center", gap:6 }}>
+                  <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={j.customer}>{j.customer}</span>
+                  <SubscriptionBadge sub={activeSubscriptionFor(state, j)} jobCount={jobCountForCustomer(state, j)} />
+                  {isExtraJobForGrowthPartner(state, j) && <ExtraJobBadge/>}
+                </div>
+                <div style={{ flex:"1 1 200px", minWidth:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }} title={`${j.service}${j.description && j.description.trim().toLowerCase() !== j.service.trim().toLowerCase() ? ` — ${j.description}` : ""}`}>
+                  <span style={{ display:"inline-block", width:8, height:8, borderRadius:"50%", background:jobCategoryColor(j.service, state.services), marginRight:6, border:"1px solid var(--hair)" }} />
+                  {j.service}{j.description && j.description.trim().toLowerCase() !== j.service.trim().toLowerCase() && ` — ${j.description}`}
+                </div>
+                <span style={{fontSize:12,color:"var(--ink-soft)", whiteSpace:"nowrap"}}>{j.leadCreatorName || "—"}</span>
+                <div className="avatars">
+                  {j.assignees.length === 0 ? <span className="pill">Unassigned</span> :
+                    j.assignees.map(a => <span className="avatar" key={a}>{state.employees.find(t=>t.id===a)?.initials}</span>)}
+                </div>
+                <span style={{fontSize:12.5, whiteSpace:"nowrap"}}>{j.checklist.filter(c=>c.done).length}/{j.checklist.length} checklist</span>
+                <span style={{fontSize:12.5}}>{j.priority}</span>
+                <span className="mono" style={{fontSize:12}}>{fmtDate(j.targetDate)}</span>
+                <Stamp tone={statusTone(j.status)}>{j.status}</Stamp>
+              </div>
+            );})}
           </div>)}
           <PaginationBar {...pg} />
         </div>
@@ -11320,74 +11309,55 @@ function EmployeeDetailPage({ e, state, dispatch, isAdmin, isAdminLikeRole, user
             { label:"Half day", value: attCount("Half Day") },
             { label:"Absent", value: attCount("Absent") },
           ]} />
-          <div className="agw-card" style={{ padding:0 }}>
-            <table className="agw-table">
-              <thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th>{isAdmin && <th></th>}</tr></thead>
-              <tbody>
-                {attInPeriod.map(a => (
-                  <tr key={a.date}>
-                    <td className="mono" style={{fontSize:12}}>{fmtDate(a.date)}</td>
-                    <td><Stamp tone={attendanceTone(a.status)}>{a.status}</Stamp></td>
-                    <td className="mono" style={{fontSize:12}}>{a.inTime || "—"}</td>
-                    <td className="mono" style={{fontSize:12}}>{a.outTime || "—"}</td>
-                    {isAdmin && <td><button className="btn btn-sm btn-ghost" onClick={()=>setMarkAttFor(a.date)}>Edit</button></td>}
-                  </tr>
-                ))}
-                {attInPeriod.length === 0 && <tr><td colSpan={isAdmin?5:4} style={{color:"var(--ink-soft)"}}>No attendance marked in this period.</td></tr>}
-              </tbody>
-            </table>
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {attInPeriod.map(a => (
+              <div key={a.date} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+                <span className="mono" style={{fontSize:12, flex:"1 1 100px"}}>{fmtDate(a.date)}</span>
+                <Stamp tone={attendanceTone(a.status)}>{a.status}</Stamp>
+                <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>In {a.inTime || "—"}</span>
+                <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>Out {a.outTime || "—"}</span>
+                {isAdmin && <span style={{ marginLeft:"auto" }}><button className="btn btn-sm btn-ghost" onClick={()=>setMarkAttFor(a.date)}>Edit</button></span>}
+              </div>
+            ))}
+            {attInPeriod.length === 0 && <div className="agw-card" style={{color:"var(--ink-soft)"}}>No attendance marked in this period.</div>}
           </div>
         </div>
       )}
 
       {profileTab === "leave" && (
-        <div className="agw-card" style={{ padding:0 }}>
-          <table className="agw-table">
-            <thead><tr><th>Type</th><th>Dates</th><th>Reason</th><th>Status</th>{isAdmin && <th></th>}</tr></thead>
-            <tbody>
-              {myLeave.map(r => (
-                <tr key={r.id}>
-                  <td><span className="pill">{r.type}</span></td>
-                  <td className="mono" style={{fontSize:12}}>{fmtDate(r.startDate)} – {fmtDate(r.endDate)}</td>
-                  <td style={{ fontSize:12.5, color:"var(--ink-soft)", maxWidth:200 }}>{r.reason || "—"}</td>
-                  <td><Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp></td>
-                  {isAdmin && <td style={{ display:"flex", gap:6 }}>
-                    {r.status === "Pending" && <>
-                      <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Approved", decidedBy:"HR"})}>Approve</button>
-                      <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Rejected", decidedBy:"HR"})}>Reject</button>
-                    </>}
-                  </td>}
-                </tr>
-              ))}
-              {myLeave.length === 0 && <tr><td colSpan={isAdmin?5:4} style={{color:"var(--ink-soft)"}}>No leave requests yet.</td></tr>}
-            </tbody>
-          </table>
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {myLeave.map(r => (
+            <div key={r.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+              <span className="pill">{r.type}</span>
+              <span className="mono" style={{fontSize:12, flex:"1 1 160px"}}>{fmtDate(r.startDate)} – {fmtDate(r.endDate)}</span>
+              <span style={{ flex:"2 1 200px", minWidth:0, fontSize:12.5, color:"var(--ink-soft)" }}>{r.reason || "—"}</span>
+              <Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp>
+              {isAdmin && r.status === "Pending" && <span style={{ display:"flex", gap:6, marginLeft:"auto" }}>
+                <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Approved", decidedBy:"HR"})}>Approve</button>
+                <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Rejected", decidedBy:"HR"})}>Reject</button>
+              </span>}
+            </div>
+          ))}
+          {myLeave.length === 0 && <div className="agw-card" style={{color:"var(--ink-soft)"}}>No leave requests yet.</div>}
         </div>
       )}
 
       {profileTab === "punch" && (
-        <div className="agw-card" style={{ padding:0 }}>
-          <table className="agw-table">
-            <thead><tr><th>Date</th><th>In</th><th>Out</th><th>Reason</th><th>Status</th>{isAdmin && <th></th>}</tr></thead>
-            <tbody>
-              {myPunch.map(r => (
-                <tr key={r.id}>
-                  <td className="mono" style={{fontSize:12}}>{fmtDate(r.date)}</td>
-                  <td className="mono" style={{fontSize:12}}>{r.inTime || "—"}</td>
-                  <td className="mono" style={{fontSize:12}}>{r.outTime || "—"}</td>
-                  <td style={{ fontSize:12.5, color:"var(--ink-soft)", maxWidth:200 }}>{r.reason || "—"}</td>
-                  <td><Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp></td>
-                  {isAdmin && <td style={{ display:"flex", gap:6 }}>
-                    {r.status === "Pending" && <>
-                      <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Approved"})}>Approve</button>
-                      <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Rejected"})}>Reject</button>
-                    </>}
-                  </td>}
-                </tr>
-              ))}
-              {myPunch.length === 0 && <tr><td colSpan={isAdmin?6:5} style={{color:"var(--ink-soft)"}}>No punch requests yet.</td></tr>}
-            </tbody>
-          </table>
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {myPunch.map(r => (
+            <div key={r.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+              <span className="mono" style={{fontSize:12, flex:"1 1 100px"}}>{fmtDate(r.date)}</span>
+              <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>In {r.inTime || "—"}</span>
+              <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>Out {r.outTime || "—"}</span>
+              <span style={{ flex:"2 1 200px", minWidth:0, fontSize:12.5, color:"var(--ink-soft)" }}>{r.reason || "—"}</span>
+              <Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp>
+              {isAdmin && r.status === "Pending" && <span style={{ display:"flex", gap:6, marginLeft:"auto" }}>
+                <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Approved"})}>Approve</button>
+                <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Rejected"})}>Reject</button>
+              </span>}
+            </div>
+          ))}
+          {myPunch.length === 0 && <div className="agw-card" style={{color:"var(--ink-soft)"}}>No punch requests yet.</div>}
         </div>
       )}
 
@@ -11595,32 +11565,29 @@ function LeaveRequestsTable({ state, dispatch, isAdmin, userId }) {
   const rows = isAdmin ? state.leaveRequests : state.leaveRequests.filter(r => r.employeeId === userId);
 
   return (
-    <div className="agw-card" style={{ padding: 0 }}>
-      {rows.length === 0 ? <Empty icon={CalendarClock} text={isAdmin ? "No leave requests yet." : "You haven't requested any leave yet."} /> : (
-      <table className="agw-table">
-        <thead><tr>{isAdmin && <th>Employee</th>}<th>Type</th><th>Dates</th><th>Reason</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          {rows.map(r => (
-            <tr key={r.id}>
-              {isAdmin && <td>{nameFor(r.employeeId)}</td>}
-              <td><span className="pill">{r.type}</span></td>
-              <td className="mono" style={{fontSize:12}}>{fmtDate(r.startDate)} – {fmtDate(r.endDate)}</td>
-              <td style={{ fontSize:12.5, color:"var(--ink-soft)", maxWidth:200 }}>{r.reason || "—"}</td>
-              <td><Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp></td>
-              <td style={{ display:"flex", gap:6 }}>
-                {isAdmin && r.status === "Pending" && <>
-                  <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Approved", decidedBy:"HR"})}>Approve</button>
-                  <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={async ()=>{
-                    if (await confirm({ title:"Reject this leave request?", body:`${nameFor(r.employeeId)} — ${r.type}, ${fmtDate(r.startDate)} to ${fmtDate(r.endDate)}.`, confirmLabel:"Reject" }))
-                      dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Rejected", decidedBy:"HR"});
-                  }}>Reject</button>
-                </>}
-                {(isAdmin || r.status === "Pending") && <RowActions onRemove={()=>setRemoveReq(r)} />}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>)}
+    <div>
+      {rows.length === 0 ? <div className="agw-card"><Empty icon={CalendarClock} text={isAdmin ? "No leave requests yet." : "You haven't requested any leave yet."} /></div> : (
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {rows.map(r => (
+          <div key={r.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+            {isAdmin && <span style={{ flex:"1 1 140px", minWidth:0, fontSize:13.5, fontWeight:500 }}>{nameFor(r.employeeId)}</span>}
+            <span className="pill">{r.type}</span>
+            <span className="mono" style={{fontSize:12}}>{fmtDate(r.startDate)} – {fmtDate(r.endDate)}</span>
+            <span style={{ flex:"1 1 160px", minWidth:0, fontSize:12.5, color:"var(--ink-soft)" }}>{r.reason || "—"}</span>
+            <Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp>
+            <span style={{ display:"flex", gap:6, marginLeft:"auto" }}>
+              {isAdmin && r.status === "Pending" && <>
+                <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Approved", decidedBy:"HR"})}>Approve</button>
+                <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={async ()=>{
+                  if (await confirm({ title:"Reject this leave request?", body:`${nameFor(r.employeeId)} — ${r.type}, ${fmtDate(r.startDate)} to ${fmtDate(r.endDate)}.`, confirmLabel:"Reject" }))
+                    dispatch({type:"UPDATE_LEAVE_STATUS", id:r.id, status:"Rejected", decidedBy:"HR"});
+                }}>Reject</button>
+              </>}
+              {(isAdmin || r.status === "Pending") && <RowActions onRemove={()=>setRemoveReq(r)} />}
+            </span>
+          </div>
+        ))}
+      </div>)}
       {removeReq && <ConfirmModal title="Remove this leave request?" body={`${nameFor(removeReq.employeeId)} — ${removeReq.type}, ${fmtDate(removeReq.startDate)} to ${fmtDate(removeReq.endDate)}.`}
         onConfirm={()=>dispatch({type:"DELETE_LEAVE_REQUEST", id:removeReq.id})} onClose={()=>setRemoveReq(null)} />}
     </div>
@@ -11784,33 +11751,30 @@ function PunchRequestsTable({ state, dispatch, isAdmin, userId }) {
   const rows = isAdmin ? state.punchRequests : state.punchRequests.filter(r => r.employeeId === userId);
 
   return (
-    <div className="agw-card" style={{ padding: 0 }}>
-      {rows.length === 0 ? <Empty icon={CalendarClock} text={isAdmin ? "No punch correction requests yet." : "You haven't requested any punch corrections yet."} /> : (
-      <table className="agw-table">
-        <thead><tr>{isAdmin && <th>Employee</th>}<th>Date</th><th>Punch in</th><th>Punch out</th><th>Reason</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          {rows.map(r => (
-            <tr key={r.id}>
-              {isAdmin && <td>{nameFor(r.employeeId)}</td>}
-              <td className="mono" style={{fontSize:12}}>{fmtDate(r.date)}</td>
-              <td className="mono">{r.inTime || "—"}</td>
-              <td className="mono">{r.outTime || "—"}</td>
-              <td style={{ fontSize:12.5, color:"var(--ink-soft)", maxWidth:220 }}>{r.reason || "—"}</td>
-              <td><Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp></td>
-              <td style={{ display:"flex", gap:6 }}>
-                {isAdmin && r.status === "Pending" && <>
-                  <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Approved", decidedBy:"HR"})}>Approve</button>
-                  <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={async ()=>{
-                    if (await confirm({ title:"Reject this punch correction?", body:`${nameFor(r.employeeId)} — ${fmtDate(r.date)}.`, confirmLabel:"Reject" }))
-                      dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Rejected", decidedBy:"HR"});
-                  }}>Reject</button>
-                </>}
-                {(isAdmin || r.status === "Pending") && <RowActions onRemove={()=>setRemoveReq(r)} />}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>)}
+    <div>
+      {rows.length === 0 ? <div className="agw-card"><Empty icon={CalendarClock} text={isAdmin ? "No punch correction requests yet." : "You haven't requested any punch corrections yet."} /></div> : (
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {rows.map(r => (
+          <div key={r.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+            {isAdmin && <span style={{ flex:"1 1 140px", minWidth:0, fontSize:13.5, fontWeight:500 }}>{nameFor(r.employeeId)}</span>}
+            <span className="mono" style={{fontSize:12}}>{fmtDate(r.date)}</span>
+            <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>In {r.inTime || "—"}</span>
+            <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>Out {r.outTime || "—"}</span>
+            <span style={{ flex:"1 1 180px", minWidth:0, fontSize:12.5, color:"var(--ink-soft)" }}>{r.reason || "—"}</span>
+            <Stamp tone={r.status==="Approved"?"success":r.status==="Rejected"?"danger":"warning"}>{r.status}</Stamp>
+            <span style={{ display:"flex", gap:6, marginLeft:"auto" }}>
+              {isAdmin && r.status === "Pending" && <>
+                <button className="btn btn-sm" onClick={()=>dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Approved", decidedBy:"HR"})}>Approve</button>
+                <button className="btn btn-sm" style={{color:"var(--danger)"}} onClick={async ()=>{
+                  if (await confirm({ title:"Reject this punch correction?", body:`${nameFor(r.employeeId)} — ${fmtDate(r.date)}.`, confirmLabel:"Reject" }))
+                    dispatch({type:"UPDATE_PUNCH_REQUEST_STATUS", id:r.id, status:"Rejected", decidedBy:"HR"});
+                }}>Reject</button>
+              </>}
+              {(isAdmin || r.status === "Pending") && <RowActions onRemove={()=>setRemoveReq(r)} />}
+            </span>
+          </div>
+        ))}
+      </div>)}
       {removeReq && <ConfirmModal title="Remove this punch request?" body={`${nameFor(removeReq.employeeId)} — ${fmtDate(removeReq.date)}.`}
         onConfirm={()=>dispatch({type:"DELETE_PUNCH_REQUEST", id:removeReq.id})} onClose={()=>setRemoveReq(null)} />}
     </div>
@@ -11833,21 +11797,22 @@ function StaffDocsModal({ employee: e, dispatch, onClose }) {
 
   return (
     <Modal title={`Documents — ${e.name}`} sub="Staff document vault" onClose={onClose} width={640}>
-      <table className="agw-table">
-        <thead><tr><th>Document</th><th>Number</th><th>Expiry</th><th>Status</th><th>Cloud copy</th><th></th></tr></thead>
-        <tbody>
-          {e.docs.map(d => {
-            const st = docState(d.expiry);
-            return <tr key={d.id}>
-              <td>{d.type}</td><td className="mono">{d.number}</td><td className="mono" style={{fontSize:12}}>{fmtDate(d.expiry)}</td>
-              <td><Stamp tone={st.cls.replace("stamp-","")}>{st.label}</Stamp></td>
-              <td><CloudLinkButton url={d.cloudLink} onSave={(url)=>dispatch({type:"SET_STAFF_DOC_CLOUD_LINK", employeeId:e.id, docId:d.id, url})} /></td>
-              <td><RowActions onEdit={()=>startEdit(d)} onRemove={()=>setRemoveDoc(d)} /></td>
-            </tr>;
-          })}
-          {e.docs.length === 0 && <tr><td colSpan={6} style={{color:"var(--ink-soft)"}}>No documents on file yet.</td></tr>}
-        </tbody>
-      </table>
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {e.docs.map(d => {
+          const st = docState(d.expiry);
+          return (
+            <div key={d.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+              <span style={{ flex:"1 1 120px", minWidth:0, fontSize:13.5, fontWeight:500 }}>{d.type}</span>
+              <span className="mono" style={{fontSize:13}}>{d.number}</span>
+              <span className="mono" style={{fontSize:12,color:"var(--ink-soft)"}}>{fmtDate(d.expiry)}</span>
+              <Stamp tone={st.cls.replace("stamp-","")}>{st.label}</Stamp>
+              <CloudLinkButton url={d.cloudLink} onSave={(url)=>dispatch({type:"SET_STAFF_DOC_CLOUD_LINK", employeeId:e.id, docId:d.id, url})} />
+              <span style={{ marginLeft:"auto" }}><RowActions onEdit={()=>startEdit(d)} onRemove={()=>setRemoveDoc(d)} /></span>
+            </div>
+          );
+        })}
+        {e.docs.length === 0 && <div className="agw-card" style={{color:"var(--ink-soft)"}}>No documents on file yet.</div>}
+      </div>
 
       <div className="agw-card" style={{ marginTop: 16 }}>
         <strong style={{ fontSize:13 }}>{editingId ? "Edit document" : "Add document"}</strong>
