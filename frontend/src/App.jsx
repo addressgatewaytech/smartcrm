@@ -10988,7 +10988,7 @@ function PayrollPage({ state }) {
             {rows.map((r, i) => (
               <tr key={r.userId}>
                 <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{i + 1}</td>
-                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}>{r.name}</td>
+                <td style={{whiteSpace:"nowrap"}}>{r.name}</td>
                 <td className="mono">{money(r.basicSalary)}</td>
                 <td className="mono">{money(r.hra)}</td>
                 <td className="mono">{money(r.transport)}</td>
