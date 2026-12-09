@@ -32,7 +32,7 @@ import { EmployeeOnboardingTab, EmployeeOnboardingListPage, PublicEmployeeOnboar
 // outside this whole component tree, see the publicOnboardingToken check below — can pull in the
 // exact same design system instead of looking like raw unstyled HTML.
 export const CSS = `
-  .agw { --ink:#151A1F; --ink-soft:#4B535B; --hair:#E1E6E8;
+  .agw { --ink:#151A1F; --ink-soft:#4B535B; --hair:#E1E6E8; --hair-strong:#C3CBCF;
     --page:#F5F6F6; --surface:#FFFFFF;
     --sidebar:#0E3350; --sidebar-line:#1C4C6E; --sidebar-text:#B9D2E0; --sidebar-text-dim:#6E90A5;
     --brand:#0F99B3; --brand-dark:#0B7E93; --brand-tint:#E1F2F5;
@@ -177,21 +177,26 @@ export const CSS = `
     display: flex; justify-content: space-between; align-items: center; }
   .kpi-foot { font-size: 11.5px; color: var(--ink-soft); margin-top: 4px; }
 
+  /* Every table in the app gets a clean, clearly visible row+column grid — var(--hair-strong) is a
+     deliberately darker/higher-contrast line than var(--hair) (used for ordinary card/input
+     borders), because a hairline border doubles as a column divider here and needs to actually
+     read as one at a glance, not just as a faint seam. */
   .agw-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   .agw-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
-    color: var(--ink-soft); font-weight: 500; padding: 9px 12px; border-bottom: 1px solid var(--hair); white-space:nowrap;}
-  .agw-table td { padding: 11px 12px; border-bottom: 1px solid var(--hair); vertical-align: middle; }
+    color: var(--ink-soft); font-weight: 500; padding: 9px 12px; white-space:nowrap;
+    border-bottom: 1px solid var(--hair-strong); border-right: 1px solid var(--hair-strong); }
+  .agw-table td { padding: 11px 12px; vertical-align: middle;
+    border-bottom: 1px solid var(--hair-strong); border-right: 1px solid var(--hair-strong); }
+  .agw-table th:last-child, .agw-table td:last-child { border-right: none; }
   .agw-table tbody tr:hover { background: #FBFAF7; cursor: pointer; }
   .agw-table tbody tr:last-child td { border-bottom: none; }
 
-  /* HR tabs (Team, Attendance, Payroll, Resigned) — full row/column gridlines plus a tinted header
-     and zebra striping, so a wide table with mixed-height cells (avatar+name flex cells, etc.)
-     always reads as clean rows and columns instead of borders looking broken/uneven. Scoped to
-     .hr-page only, not the rest of the app's tables. */
-  .hr-page .agw-table thead th { background: var(--page); border-bottom: 1px solid var(--hair); }
-  .hr-page .agw-table th, .hr-page .agw-table td { border-right: 1px solid var(--hair); }
-  .hr-page .agw-table th:last-child, .hr-page .agw-table td:last-child { border-right: none; }
-  .hr-page .agw-table tbody tr:last-child td { border-bottom: 1px solid var(--hair); }
+  /* HR tabs (Team, Attendance, Payroll, Resigned) — on top of the grid above, also get a tinted
+     header and zebra striping, so a wide table with mixed-height cells (avatar+name flex cells,
+     etc.) always reads as clean rows and columns. Scoped to .hr-page only, not the rest of the
+     app's tables. */
+  .hr-page .agw-table thead th { background: var(--page); }
+  .hr-page .agw-table tbody tr:last-child td { border-bottom: 1px solid var(--hair-strong); }
   .hr-page .agw-table tbody tr:nth-child(even) { background: var(--page); }
   .hr-page .agw-table tbody tr:hover { background: var(--gold-tint); }
 
@@ -362,7 +367,7 @@ export const CSS = `
      reads var(--ink), var(--surface), etc. — which is nearly the whole app — re-themes for free;
      only a handful of hardcoded literals (not var()) needed their own dark override below. */
   html.dark .agw {
-    --ink:#E7EAEE; --ink-soft:#9AA4AE; --hair:#2B333C;
+    --ink:#E7EAEE; --ink-soft:#9AA4AE; --hair:#2B333C; --hair-strong:#4A5663;
     --page:#13171C; --surface:#1B2128;
     --brand-tint:#0F2C33; --gold-tint:#3A2712; --success-tint:#12291F; --warning-tint:#332510; --danger-tint:#30201D; --info-tint:#1A2530;
     color-scheme: dark;
@@ -397,7 +402,7 @@ export const CSS = `
      var(--ink) at its own position, so it stayed the old light-on-dark color despite the token
      reset. Re-declaring color here forces that re-read at the modal's own scope. */
   html.dark .agw .modal {
-    --ink:#151A1F; --ink-soft:#4B535B; --hair:#E1E6E8;
+    --ink:#151A1F; --ink-soft:#4B535B; --hair:#E1E6E8; --hair-strong:#C3CBCF;
     --page:#F5F6F6; --surface:#FFFFFF;
     --brand-tint:#E1F2F5; --gold-tint:#FCEBDA; --success-tint:#E6F1EA; --warning-tint:#FBEEDA; --danger-tint:#FBE9E6; --info-tint:#E6ECF0;
     color: var(--ink);
@@ -10077,8 +10082,8 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
         <div className="agw-card" style={{ padding: 0 }}>
           {filtered.length === 0 ? <Empty icon={Search} text="No team members match that search." /> : (
           <div style={{ overflowX:"auto" }}>
-          <table className="agw-table" style={{ minWidth: 940 }}>
-            <thead><tr><th>#</th><th>Employee</th><th>Category</th><th>Department</th><th>Designation</th><th>Join date</th><th>Date of birth</th><th>Today</th><th>Leave balance</th><th>Docs</th><th></th></tr></thead>
+          <table className="agw-table" style={{ minWidth: 980 }}>
+            <thead><tr><th>#</th><th>Employee</th><th>Category</th><th>Department</th><th>Designation</th><th>Join date</th><th>Date of birth</th><th>Today</th><th>Leave balance</th><th>Docs</th><th>Actions</th></tr></thead>
             <tbody>
               {pg.pageRows.map((e, i) => {
                 const status = onLeaveToday(e) ? "Leave" : todayStatusOf(e);
@@ -10098,12 +10103,18 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
                     <td><Stamp tone={attendanceTone(status)}>{status}</Stamp></td>
                     <td>{e.leaveBalance}</td>
                     <td>{flagged > 0 ? <Stamp tone="warning">{flagged} flagged</Stamp> : <Stamp tone="success">Clear</Stamp>}</td>
-                    <td style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center" }}>
-                      <button className="btn btn-sm btn-ghost" onClick={()=>setViewCardFor(e)}>View</button>
-                      <button className="btn btn-sm btn-ghost" onClick={()=>setDocsFor(e)}>Docs</button>
-                      <button className="btn btn-sm btn-ghost" onClick={()=>setLeaveFor(e)}>Leave</button>
-                      {isAdmin && <button className="btn btn-sm btn-ghost" onClick={()=>setAttendanceFor(e.id)}>Attendance</button>}
-                      {isAdmin && <RowActions onEdit={()=>setEditHrFor(e)} onRemove={e.id!==userId ? ()=>setRemoveUserFor(e) : null} />}
+                    <td style={{ whiteSpace:"nowrap" }}>
+                      {/* Icon-only, single-line action cluster — the old text-label buttons (View/Docs/
+                          Leave/Attendance) wrapped onto their own stacked lines and blew up row height.
+                          title + aria-label keep each icon button accessible without needing the label text. */}
+                      <span style={{ display:"inline-flex", gap:2 }} onClick={ev=>ev.stopPropagation()}>
+                        <button className="btn btn-sm btn-ghost" title="View profile" aria-label="View profile" onClick={()=>setViewCardFor(e)}><Eye size={13}/></button>
+                        <button className="btn btn-sm btn-ghost" title="Documents" aria-label="Documents" onClick={()=>setDocsFor(e)}><Files size={13}/></button>
+                        <button className="btn btn-sm btn-ghost" title="Leave" aria-label="Leave" onClick={()=>setLeaveFor(e)}><Clock size={13}/></button>
+                        {isAdmin && <button className="btn btn-sm btn-ghost" title="Attendance" aria-label="Attendance" onClick={()=>setAttendanceFor(e.id)}><CalendarClock size={13}/></button>}
+                        {isAdmin && <button className="btn btn-sm btn-ghost" title="Edit" aria-label="Edit" onClick={()=>setEditHrFor(e)}><Pencil size={13}/></button>}
+                        {isAdmin && e.id!==userId && <button className="btn btn-sm btn-ghost" title="Remove" aria-label="Remove" style={{color:"var(--danger)"}} onClick={()=>setRemoveUserFor(e)}><Trash2 size={13}/></button>}
+                      </span>
                     </td>
                   </tr>
                 );
