@@ -2987,7 +2987,7 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
                 <tbody>
                   {salesPersonRows.map(r => (
                     <tr key={r.owner.id}>
-                      <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
+                      <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
                       <td>{r.leadsCount} <span style={{color:"var(--ink-soft)",fontSize:11}}>({r.pendingLeads} open)</span></td>
                       <td>{r.dealsCount} <span style={{color:"var(--ink-soft)",fontSize:11}}>({r.dealsWon} won)</span></td>
                       <td>{r.quotesCount} <span style={{color:"var(--ink-soft)",fontSize:11}}>({r.pendingQuotes} pending)</span></td>
@@ -3015,7 +3015,7 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
                   const snap = userTaskSnapshot(state.salesTaskDefs, salesTaskData, owner.id, salesTaskToday_, salesTaskToday_);
                   return (
                     <tr key={owner.id}>
-                      <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{owner.initials}</span>{owner.name}</td>
+                      <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{owner.initials}</span>{owner.name}</td>
                       <td className="mono" style={{ color: dailyCompletionColor(snap.completionPct), fontWeight:600 }}>{snap.completionPct}%</td>
                       <td className="mono">{money(snap.revenue)}</td>
                       <td className="mono">{money(snap.sales)}</td>
@@ -10091,7 +10091,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
                 return (
                   <tr key={e.id}>
                     <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                    <td style={{display:"flex",alignItems:"center",gap:8}}>
+                    <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}>
                       {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{width:28,height:28,borderRadius:"50%",objectFit:"cover"}} /> : <span className="avatar">{e.initials}</span>}
                       {e.name}
                     </td>
@@ -11009,7 +11009,7 @@ function PayrollPage({ state }) {
             {rows.map((r, i) => (
               <tr key={r.userId}>
                 <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{i + 1}</td>
-                <td style={{display:"flex",alignItems:"center",gap:8}}>{r.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}>{r.name}</td>
                 <td className="mono">{money(r.basicSalary)}</td>
                 <td className="mono">{money(r.hra)}</td>
                 <td className="mono">{money(r.transport)}</td>
@@ -11976,7 +11976,7 @@ function UsersPage({ state, dispatch, role, glassTheme }) {
             {pg.pageRows.map((e, i) => (
               <tr key={e.id} style={e.active === false ? { opacity:0.6 } : undefined}>
                 <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{e.initials}</span>{e.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{e.initials}</span>{e.name}</td>
                 <td style={{display:"flex",gap:4,flexWrap:"wrap"}}>{e.roles.map(r=><span key={r} className="pill">{ROLE_LABEL[r]}</span>)}</td>
                 <td><Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp></td>
                 <td>{e.dept}</td>
@@ -12780,7 +12780,7 @@ function VolumeReport({ state, range, salesFilter = [] }) {
           <tbody>
             {perPerson.map(r => (
               <tr key={r.owner.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
                 <td>{r.count}</td>
                 <td className="mono">{money(r.quotedVal)}</td>
                 <td className="mono" style={{color:"var(--gold)"}}>{money(r.approvedVal)}</td>
@@ -12965,7 +12965,7 @@ function SalesReport({ state, range, periodLabel, salesFilter = [] }) {
           <tbody>
             {bySalesPerson.map(r => (
               <tr key={r.owner.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
                 <td>{r.invoices}</td>
                 <td className="mono">{money(r.totalSales)}</td>
                 <td className="mono">{money(r.profFee)}</td>
@@ -13073,7 +13073,7 @@ function SalesPersonReport({ state, range, salesFilter = [] }) {
             <tbody>
               {rows.map(r => (
                 <tr key={r.owner.id}>
-                  <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
+                  <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
                   <td>{r.leadsCount}</td>
                   <td>{r.dealsCount} <span style={{color:"var(--ink-soft)",fontSize:11}}>({r.dealsWon} won)</span></td>
                   <td>{r.quotesCount}</td>
@@ -13303,7 +13303,7 @@ function UsersReport({ state, range }) {
           <tbody>
             {rows.map(r => (
               <tr key={r.e.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
                 <td style={{display:"flex",gap:4,flexWrap:"wrap"}}>{r.e.roles.map(x=><span key={x} className="pill">{ROLE_LABEL[x]}</span>)}</td>
                 <td>{r.e.dept}</td>
                 <td>{r.e.active===false ? <Stamp tone="neutral">Deactivated</Stamp> : <Stamp tone="success">Active</Stamp>}</td>
@@ -13360,7 +13360,7 @@ function AttendanceHRReport({ state, range }) {
           <tbody>
             {rows.map(r => (
               <tr key={r.e.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
                 <td>{r.e.dept}</td>
                 <td>{r.rate!==null ? <Stamp tone={r.rate>=90?"success":r.rate>=70?"warning":"danger"}>{r.rate}%</Stamp> : <span className="pill">No data</span>}</td>
                 <td>{r.present}</td>
@@ -13404,7 +13404,7 @@ function IncentivesReport({ state, range }) {
           <tbody>
             {rows.map(r => (
               <tr key={r.e.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
                 <td style={{display:"flex",gap:4,flexWrap:"wrap"}}>{r.e.roles.map(x=><span key={x} className="pill">{ROLE_LABEL[x]}</span>)}</td>
                 <td>{r.e.dept}</td>
                 <td className="mono" style={{color:"var(--gold)"}}>{money(r.incentive)}</td>
@@ -13559,7 +13559,7 @@ function SalesDailyTasksReport({ state, range, salesFilter = [] }) {
           <tbody>
             {rows.map(r => (
               <tr key={r.owner.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.owner.initials}</span>{r.owner.name}</td>
                 <td className="mono" style={{ color: dailyCompletionColor(r.today.completionPct), fontWeight:600 }}>{r.today.completionPct}%</td>
                 <td className="mono">{r.period.targetAchievementPct}%</td>
                 <td className="mono">{money(r.period.revenue)}</td>
@@ -14379,7 +14379,7 @@ function DataReportsTab({ state, dispatch }) {
           <tbody>
             {userRows.map(r => (
               <tr key={r.e.id}>
-                <td style={{display:"flex",alignItems:"center",gap:8}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
+                <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}><span className="avatar">{r.e.initials}</span>{r.e.name}</td>
                 <td>{r.own}</td><td>{r.assigned}</td><td>{r.emailsToday}</td><td>{r.whatsappsToday}</td><td>{r.callsToday}</td>
               </tr>
             ))}
