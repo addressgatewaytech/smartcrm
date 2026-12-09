@@ -13764,38 +13764,31 @@ function MyDataTab({ state, dispatch, role, userId }) {
       </div>
       <div className="side-note" style={{ marginBottom: 16 }}>{pendingFollowups} record{pendingFollowups!==1?"s":""} pending first contact.</div>
 
-      <div className="agw-card" style={{ padding: 0 }}>
-        {myRecords.length === 0 ? <Empty icon={Database} text="No data assigned yet — check Add Data or wait for the daily auto-assignment." /> : (
-        <div style={{ overflowX:"auto" }}>
-        <table className="agw-table" style={{ minWidth: 1080 }}>
-          <thead><tr><th>#</th><th>Company</th><th>Contact</th><th>Mobile</th><th>Email</th><th>Category</th><th>Status</th><th>Email</th><th>WhatsApp</th><th>Call</th><th></th></tr></thead>
-          <tbody>
-            {pg.pageRows.map((d, i) => {
-              const eDis = emailBlockedReason(d), wDis = whatsappBlockedReason(d), cDis = callBlockedReason(d);
-              return (
-                <tr key={d.id}>
-                  <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                  <td>{d.companyName}<div className="mono" style={{fontSize:11,color:"var(--ink-soft)"}}>{d.id}</div></td>
-                  <td>{d.contactName}</td>
-                  <td className="mono" style={{fontSize:12}}>{d.mobile}</td>
-                  <td style={{fontSize:12}}>{d.email}</td>
-                  <td><span className="pill">{d.dataCategory}</span></td>
-                  <td><Stamp tone={statusTone(d.status)}>{d.status}</Stamp></td>
-                  <td>{d.emailSentAt ? <Stamp tone="success">Sent</Stamp> : <button className="btn btn-sm" disabled={!!eDis} title={eDis||"Send email"} onClick={()=>setEmailFor(d)}><Mail size={12}/> Email</button>}</td>
-                  <td>{d.whatsappSentAt ? <Stamp tone="success">Delivered</Stamp> : <button className="btn btn-sm" disabled={!!wDis} title={wDis||"Send WhatsApp"} onClick={()=>setWhatsappFor(d)}><MessageCircle size={12}/> WhatsApp</button>}</td>
-                  <td>{d.callCompletedAt ? <Stamp tone="success">Completed</Stamp> : <button className="btn btn-sm" disabled={!!cDis} title={cDis||"Mark call completed"} onClick={()=>markCallCompleted(d)}><Phone size={12}/> Call</button>}</td>
-                  <td style={{ display:"flex", gap:6 }}>
-                    <button className="btn btn-sm btn-ghost" onClick={()=>setConvertFor(d)}>Convert</button>
-                    <button className="btn btn-sm btn-ghost" style={{color:"var(--danger)"}} onClick={()=>setArchiveFor(d)}>Invalid</button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        </div>)}
-        <PaginationBar {...pg} />
-      </div>
+      {myRecords.length === 0 ? <div className="agw-card"><Empty icon={Database} text="No data assigned yet — check Add Data or wait for the daily auto-assignment." /></div> : (
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {pg.pageRows.map((d, i) => {
+          const eDis = emailBlockedReason(d), wDis = whatsappBlockedReason(d), cDis = callBlockedReason(d);
+          return (
+            <div key={d.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+              <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+              <div style={{ flex:"1 1 220px", minWidth:0 }}>
+                <div style={{ fontSize:13.5, fontWeight:500 }}>{d.companyName} <span className="mono" style={{fontSize:11,color:"var(--ink-soft)",fontWeight:400}}>{d.id}</span></div>
+                <div style={{ fontSize:11.5, color:"var(--ink-soft)" }}>{[d.contactName, d.mobile, d.email].filter(Boolean).join(" · ")}</div>
+              </div>
+              <span className="pill">{d.dataCategory}</span>
+              <Stamp tone={statusTone(d.status)}>{d.status}</Stamp>
+              {d.emailSentAt ? <Stamp tone="success">Emailed</Stamp> : <button className="btn btn-sm" disabled={!!eDis} title={eDis||"Send email"} onClick={()=>setEmailFor(d)}><Mail size={12}/> Email</button>}
+              {d.whatsappSentAt ? <Stamp tone="success">WhatsApp sent</Stamp> : <button className="btn btn-sm" disabled={!!wDis} title={wDis||"Send WhatsApp"} onClick={()=>setWhatsappFor(d)}><MessageCircle size={12}/> WhatsApp</button>}
+              {d.callCompletedAt ? <Stamp tone="success">Called</Stamp> : <button className="btn btn-sm" disabled={!!cDis} title={cDis||"Mark call completed"} onClick={()=>markCallCompleted(d)}><Phone size={12}/> Call</button>}
+              <span style={{ display:"flex", gap:6, marginLeft:"auto" }}>
+                <button className="btn btn-sm btn-ghost" onClick={()=>setConvertFor(d)}>Convert</button>
+                <button className="btn btn-sm btn-ghost" style={{color:"var(--danger)"}} onClick={()=>setArchiveFor(d)}>Invalid</button>
+              </span>
+            </div>
+          );
+        })}
+      </div>)}
+      <PaginationBar {...pg} />
 
       {convertFor && <ConfirmModal title={`Convert ${convertFor.id} to a lead?`} body={`${convertFor.companyName} — this creates a new CRM lead linked back to this data record.`} confirmLabel="Convert"
         onConfirm={()=>dispatch({type:"CONVERT_DATA_TO_LEAD", id:convertFor.id, by:userId})} onClose={()=>setConvertFor(null)} />}
@@ -13874,30 +13867,23 @@ function DataPoolTab({ state, dispatch, role, userId }) {
         <div className="agw-card"><div className="kpi-label">Sales users</div><div className="kpi-value disp">{salesUsers.length}</div></div>
       </div>
 
-      <div className="agw-card" style={{ padding: 0 }}>
-        {pool.length === 0 ? <Empty icon={Database} text="Company Data Pool is empty — import data to get started." /> : (
-        <div style={{ overflowX:"auto" }}>
-        <table className="agw-table" style={{ minWidth: 860 }}>
-          <thead><tr><th>#</th><th>Company</th><th>Contact</th><th>Mobile</th><th>Email</th><th>Business category</th><th>Assigned to</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            {pg.pageRows.map((d, i) => (
-              <tr key={d.id}>
-                <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                <td>{d.companyName}<div className="mono" style={{fontSize:11,color:"var(--ink-soft)"}}>{d.id}</div></td>
-                <td>{d.contactName}</td>
-                <td className="mono" style={{fontSize:12}}>{d.mobile}</td>
-                <td style={{fontSize:12}}>{d.email}</td>
-                <td><span className="pill">{d.businessCategory || "—"}</span></td>
-                <td>{d.assignedUser ? state.employees.find(e=>e.id===d.assignedUser)?.name : <span className="pill">Unassigned</span>}</td>
-                <td><Stamp tone={statusTone(d.status)}>{d.status}</Stamp></td>
-                <td><button className="btn btn-sm" onClick={()=>setAssignFor(d)}>{d.assignedUser ? "Reassign" : "Assign"}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>)}
-        <PaginationBar {...pg} />
-      </div>
+      {pool.length === 0 ? <div className="agw-card"><Empty icon={Database} text="Company Data Pool is empty — import data to get started." /></div> : (
+      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+        {pg.pageRows.map((d, i) => (
+          <div key={d.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
+            <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+            <div style={{ flex:"1 1 220px", minWidth:0 }}>
+              <div style={{ fontSize:13.5, fontWeight:500 }}>{d.companyName} <span className="mono" style={{fontSize:11,color:"var(--ink-soft)",fontWeight:400}}>{d.id}</span></div>
+              <div style={{ fontSize:11.5, color:"var(--ink-soft)" }}>{[d.contactName, d.mobile, d.email].filter(Boolean).join(" · ")}</div>
+            </div>
+            <span className="pill">{d.businessCategory || "—"}</span>
+            {d.assignedUser ? <span style={{fontSize:12.5}}>{state.employees.find(e=>e.id===d.assignedUser)?.name}</span> : <span className="pill">Unassigned</span>}
+            <Stamp tone={statusTone(d.status)}>{d.status}</Stamp>
+            <span style={{ marginLeft:"auto" }}><button className="btn btn-sm" onClick={()=>setAssignFor(d)}>{d.assignedUser ? "Reassign" : "Assign"}</button></span>
+          </div>
+        ))}
+      </div>)}
+      <PaginationBar {...pg} />
 
       {assignFor && <AssignDataModal record={assignFor} salesUsers={salesUsers} dispatch={dispatch} onClose={()=>setAssignFor(null)} />}
     </div>
