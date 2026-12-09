@@ -3350,52 +3350,45 @@ function LeadsPage({ state, dispatch, userId, role, setPage, onViewQuotation, gl
       </div>
 
       {view === "table" && (
-      <div className="agw-card" style={{ padding: 0 }}>
-        {owned.length === 0 ? <Empty icon={Users} text="No leads yet. Add your first enquiry." /> : (
-        <div style={{ overflowX: "auto" }}>
-        <table className="agw-table" style={{ minWidth: 1120 }}>
-          <thead><tr><th>#</th><th>Lead</th><th>Email</th><th>Phone</th><th>Created</th><th>Company</th><th>Service</th><th>Lead type</th><th>Source</th><th>Reference</th><th>Owner</th><th>Status</th><th>Next follow-up</th><th></th></tr></thead>
-          <tbody>
-            {pg.pageRows.map((l, i) => (
-              <tr key={l.id} style={l.status === "Converted" ? { background: "var(--success-tint)" } : undefined}>
-                <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
-                <td>{l.name}
-                  <div className="mono" style={{fontSize:11,color:"var(--ink-soft)"}}>{l.id}</div>
-                </td>
-                <td style={{fontSize:12}}>{l.email || "—"}</td>
-                <td className="mono" style={{fontSize:12}}>{l.phone || "—"}</td>
-                <td className="mono" style={{fontSize:12}}>{fmtDate(l.createdAt)}</td>
-                <td>{l.company}</td>
-                <td style={{maxWidth:180}}>{l.service}</td>
-                <td><Stamp tone={originTone(leadOrigin(l))}>{leadOrigin(l)}</Stamp></td>
-                <td><span className="pill">{l.source}</span></td>
-                <td style={{fontSize:12,color:"var(--ink-soft)",maxWidth:140}}>{l.reference || "—"}</td>
-                <td onClick={e=>e.stopPropagation()}>
-                  {isAdmin ? (
-                    <select value={l.owner || ""} onChange={e=>dispatch({type:"ASSIGN_LEAD", id:l.id, userId:e.target.value})}
-                      style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:10, padding:"4px 8px", background:"var(--page)" }}>
-                      {!l.owner && <option value="">— Unassigned —</option>}
-                      {assignableEmployees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
-                    </select>
-                  ) : (state.employees.find(t=>t.id===l.owner)?.name || "—")}
-                </td>
-                <td onClick={e=>e.stopPropagation()}>
-                  <select value={l.status} onChange={e=>dispatch({type:"SET_LEAD_STATUS", id:l.id, status:e.target.value})}
-                    style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:20, padding:"4px 8px", background:"var(--page)" }}>
-                    {LEAD_STATUSES.map(s=><option key={s}>{s}</option>)}
+      <div>
+        {owned.length === 0 ? <div className="agw-card"><Empty icon={Users} text="No leads yet. Add your first enquiry." /></div> : (
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {pg.pageRows.map((l, i) => (
+            <div key={l.id} className="agw-card" style={{ padding:"12px 16px", display:"flex", alignItems:"center", gap:14, flexWrap:"wrap", ...(l.status === "Converted" ? { background: "var(--success-tint)" } : {}) }}>
+              <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", width:18, flexShrink:0 }}>{pg.start + i + 1}</span>
+              <div style={{ flex:"1 1 200px", minWidth:0 }}>
+                <div style={{ fontSize:13.5, fontWeight:500 }}>{l.name}</div>
+                <div className="mono" style={{ fontSize:11, color:"var(--ink-soft)" }}>{l.id}</div>
+              </div>
+              <div style={{ flex:"2 1 260px", minWidth:0, fontSize:12, color:"var(--ink-soft)" }}>
+                {[l.email, l.phone, `Created ${fmtDate(l.createdAt)}`, l.company, l.service, l.reference && `Ref: ${l.reference}`].filter(Boolean).join(" · ")}
+              </div>
+              <Stamp tone={originTone(leadOrigin(l))}>{leadOrigin(l)}</Stamp>
+              <span className="pill">{l.source}</span>
+              <span onClick={e=>e.stopPropagation()}>
+                {isAdmin ? (
+                  <select value={l.owner || ""} onChange={e=>dispatch({type:"ASSIGN_LEAD", id:l.id, userId:e.target.value})}
+                    style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:10, padding:"4px 8px", background:"var(--page)" }}>
+                    {!l.owner && <option value="">— Unassigned —</option>}
+                    {assignableEmployees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}
                   </select>
-                </td>
-                <td className="mono" style={{fontSize:12}}>{fmtDateDMY(l.nextFollowUp)}</td>
-                <td style={{ display:"flex", gap:6, alignItems:"center", flexWrap:"wrap", minWidth:200 }}>
-                  <button className="btn btn-sm" onClick={()=>openFollowUp(l)}>Log follow-up</button>
-                  {l.status !== "Unqualified" && !state.deals.find(d=>d.leadId===l.id) &&
-                    <button className="btn btn-sm" onClick={()=>setConvert(l)}>Convert</button>}
-                  <RowActions onEdit={()=>openEdit(l)} onRemove={()=>setRemoveLead(l)} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                ) : <span style={{fontSize:12.5}}>{state.employees.find(t=>t.id===l.owner)?.name || "—"}</span>}
+              </span>
+              <span onClick={e=>e.stopPropagation()}>
+                <select value={l.status} onChange={e=>dispatch({type:"SET_LEAD_STATUS", id:l.id, status:e.target.value})}
+                  style={{ fontSize:12, border:"1px solid var(--hair)", borderRadius:20, padding:"4px 8px", background:"var(--page)" }}>
+                  {LEAD_STATUSES.map(s=><option key={s}>{s}</option>)}
+                </select>
+              </span>
+              <span className="mono" style={{ fontSize:12, color:"var(--ink-soft)", whiteSpace:"nowrap" }}>Next: {fmtDateDMY(l.nextFollowUp)}</span>
+              <span style={{ display:"flex", gap:6, alignItems:"center", flexWrap:"wrap", marginLeft:"auto" }} onClick={ev=>ev.stopPropagation()}>
+                <button className="btn btn-sm" onClick={()=>openFollowUp(l)}>Log follow-up</button>
+                {l.status !== "Unqualified" && !state.deals.find(d=>d.leadId===l.id) &&
+                  <button className="btn btn-sm" onClick={()=>setConvert(l)}>Convert</button>}
+                <RowActions onEdit={()=>openEdit(l)} onRemove={()=>setRemoveLead(l)} />
+              </span>
+            </div>
+          ))}
         </div>)}
         <PaginationBar {...pg} />
       </div>
