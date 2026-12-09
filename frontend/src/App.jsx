@@ -10092,7 +10092,7 @@ function HrPage({ state, dispatch, role, userId, glassTheme }) {
                   <tr key={e.id}>
                     <td className="mono" style={{fontSize:12, color:"var(--ink-soft)"}}>{pg.start + i + 1}</td>
                     <td style={{display:"flex",alignItems:"center",gap:8,whiteSpace:"nowrap"}}>
-                      {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{width:28,height:28,borderRadius:"50%",objectFit:"cover"}} /> : <span className="avatar">{e.initials}</span>}
+                      {e.photoUrl ? <img src={e.photoUrl} alt={e.name} style={{width:28,height:28,borderRadius:"50%",objectFit:"cover"}} /> : <span className="avatar" style={{width:28,height:28}}>{e.initials}</span>}
                       {e.name}
                     </td>
                     <td><Stamp tone={e.category==="Management" ? "gold" : e.category==="Guest" ? "info" : "neutral"}>{e.category||"Staff"}</Stamp></td>
