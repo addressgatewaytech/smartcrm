@@ -4,7 +4,7 @@
 // matching the existing /salary and /payroll precedent — self-contained, locally fetched, not part
 // of the global store.jsx/mappers.js camelCase layer (see the approved plan for why).
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Save, Send, Check, X, Download, Camera, FileText, Link2, Copy, Mail } from "lucide-react";
+import { Plus, Trash2, Save, Send, Check, X, Download, Camera, FileText, Link2, Copy, Mail, Pencil } from "lucide-react";
 import { api, ApiError } from "../api";
 import { Stamp, Empty } from "../ui.jsx";
 // Pulled in just for the public page below — safe despite App.jsx importing this file in turn (a
@@ -235,6 +235,7 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
   const [showReject, setShowReject] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [adminEditing, setAdminEditing] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
   const [invitingAction, setInvitingAction] = useState(""); // "" | "link" | "email"
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -250,7 +251,11 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
 
   useEffect(() => { load(); }, [employee.id]);
 
-  const canEdit = (isOwner || isAdmin) && ["Draft", "Rejected"].includes(form?.status);
+  // An employee can only edit their own form before it's been decided on (matches the backend's
+  // own PATCH /onboarding/me gate). Admin/HR can always edit it, even once Approved — e.g. to fix
+  // a typo spotted later — via the explicit "Edit" toggle below, so an approved form doesn't sit
+  // silently unlocked by default.
+  const canEdit = isOwner ? ["Draft", "Rejected"].includes(form?.status) : (isAdmin && (["Draft", "Rejected"].includes(form?.status) || adminEditing));
 
   const save = async () => {
     setSaving(true); setError(""); setSaved(false);
@@ -378,6 +383,11 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {form.status === "Approved" && <button className="btn btn-sm" disabled={downloading} onClick={downloadPdf}><Download size={13} /> {downloading ? "Generating…" : "Download PDF"}</button>}
+          {isAdmin && form.status === "Approved" && (
+            adminEditing
+              ? <button className="btn btn-sm" onClick={() => setAdminEditing(false)}><Check size={13} /> Done editing</button>
+              : <button className="btn btn-sm" onClick={() => setAdminEditing(true)}><Pencil size={13} /> Edit</button>
+          )}
           {isAdmin && form.status === "Submitted" && !showReject && (
             <>
               <button className="btn btn-sm btn-primary" disabled={deciding} onClick={() => decide("Approved")}><Check size={13} /> Approve</button>
@@ -418,10 +428,54 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
 
       {canEdit && (
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
-          <button className="btn btn-sm" disabled={saving} onClick={save}><Save size={14} /> {saved ? "Saved" : "Save draft"}</button>
+          <button className="btn btn-sm" disabled={saving} onClick={save}><Save size={14} /> {saved ? "Saved" : adminEditing ? "Save" : "Save draft"}</button>
           {isOwner && <button className="btn btn-primary" disabled={submitting} onClick={submit}><Send size={14} /> {submitting ? "Submitting…" : "Submit"}</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+// Read-only "Employee Details Form" view for the HR profile's Overview tab — same photo +
+// field layout as EmployeeOnboardingTab, minus every workflow control (approve/reject, invite
+// links, PDF download, edit). Lets an admin (or the employee themselves) see the full form at a
+// glance without clicking into the separate Onboarding tab. Silently renders nothing if the
+// viewer is neither the employee nor an admin, since the backend would 403 that fetch anyway.
+export function EmployeeOnboardingSummary({ employee, isOwner, isAdmin }) {
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState(null);
+
+  useEffect(() => {
+    if (!isOwner && !isAdmin) { setLoading(false); return; }
+    setLoading(true);
+    const req = isOwner ? api.hr.myOnboarding() : api.hr.onboardingFor(employee.id);
+    req.then((data) => setForm(normalizeForm(data))).finally(() => setLoading(false));
+  }, [employee.id, isOwner, isAdmin]);
+
+  if (!isOwner && !isAdmin) return null;
+  if (loading) return <Empty icon={FileText} text="Loading employee details form…" />;
+  if (!form || form.status === "Draft") return null; // nothing filled in yet — the Onboarding tab is where that happens
+
+  return (
+    <div style={{ marginTop: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <strong style={{ fontSize: 14 }}>Employee Details Form</strong>
+        <Stamp tone={form.status === "Approved" ? "success" : form.status === "Rejected" ? "danger" : "warning"}>{form.status}</Stamp>
+      </div>
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-start", marginBottom: 16 }}>
+        {employee.photoUrl ? (
+          <img src={employee.photoUrl} alt={employee.name} style={{ width: 96, height: 112, borderRadius: 8, objectFit: "cover", border: "1px solid var(--hair)", flexShrink: 0 }} />
+        ) : (
+          <div style={{ width: 96, height: 112, borderRadius: 8, border: "1px solid var(--hair)", background: "var(--page)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "var(--ink-soft)", textAlign: "center", padding: 6, flexShrink: 0 }}>
+            No photo on file
+          </div>
+        )}
+        <div style={{ fontSize: 12.5, color: "var(--ink-soft)" }}>
+          {form.submitted_at && <div>Submitted {new Date(form.submitted_at).toLocaleDateString()}</div>}
+          {form.status === "Rejected" && form.rejection_reason && <div style={{ marginTop: 4 }}>Rejected: {form.rejection_reason}</div>}
+        </div>
+      </div>
+      <EmployeeOnboardingFormFields form={form} setForm={() => {}} readOnly />
     </div>
   );
 }

@@ -22,7 +22,7 @@ import { AttendanceSignButton, AttendancePage } from "./pages/attendance.jsx";
 import { LeadAssignmentManagerPage } from "./pages/leadAssignment.jsx";
 import { OnboardingFormTab, PublicOnboardingPage } from "./pages/onboardingForm.jsx";
 import { EmailCampaignsTab, BulkEmailTemplateCard } from "./pages/emailCampaigns.jsx";
-import { EmployeeOnboardingTab, EmployeeOnboardingListPage, PublicEmployeeOnboardingPage } from "./pages/employeeOnboarding.jsx";
+import { EmployeeOnboardingTab, EmployeeOnboardingListPage, PublicEmployeeOnboardingPage, EmployeeOnboardingSummary } from "./pages/employeeOnboarding.jsx";
 
 /* ---------------------------------------------------------------------- */
 /* DESIGN TOKENS                                                          */
@@ -11238,6 +11238,7 @@ function EmployeeDetailPage({ e, state, dispatch, isAdmin, isAdminLikeRole, user
       {salaryModalFor && <SalaryModal row={salaryModalFor} onClose={()=>setSalaryModalFor(null)} onSaved={async ()=>{ setSalaryModalFor(null); setSalary(s=>({...s, ...salaryModalFor})); }} />}
 
       {profileTab === "overview" && (
+        <div>
         <div style={{ maxWidth: 640 }}>
           <div className="row2">
             {e.roles.some(isSalesRole) && (
@@ -11301,6 +11302,10 @@ function EmployeeDetailPage({ e, state, dispatch, isAdmin, isAdminLikeRole, user
               <a href={e.cloudLink} target="_blank" rel="noreferrer" className="pill" style={{ display:"inline-flex", alignItems:"center", gap:4, color:"var(--info)", textDecoration:"none" }}><Link2 size={11}/> Cloud file</a>
             ) : <span style={{ fontSize:12, color:"var(--ink-soft)" }}>—</span>}
           </div>
+        </div>
+        <div style={{ maxWidth: 900 }}>
+          <EmployeeOnboardingSummary employee={e} isOwner={e.id === userId} isAdmin={isAdmin} />
+        </div>
         </div>
       )}
 
