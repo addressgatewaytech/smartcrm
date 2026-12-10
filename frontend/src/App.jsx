@@ -12705,7 +12705,7 @@ function VolumeReport({ state, range, salesFilter = [] }) {
   const totalApproved = approved.reduce((a,q)=>a+quoteBusinessVolume(q, state.serviceCosts),0);
   const winRate = quotes.length > 0 ? Math.round((approved.length/quotes.length)*100) : 0;
 
-  const salesUsers = state.employees.filter(e => e.roles.includes("sales_exec") || e.roles.includes("sales_manager"));
+  const salesUsers = state.employees.filter(e => e.active !== false && (e.roles.includes("sales_exec") || e.roles.includes("sales_manager")));
   const visibleSalesUsers = salesFilter.length ? salesUsers.filter(u => salesFilter.includes(u.id)) : salesUsers;
   const perPerson = visibleSalesUsers.map(owner => {
     const q = quotesInRange.filter(q => ownerOf(q) === owner.id);
@@ -12803,9 +12803,9 @@ function SalesReport({ state, range, periodLabel, salesFilter = [] }) {
   // credited with a Professional Fee invoice, regardless of role — a quotation's Sales person can
   // be reassigned to literally anyone (Ops/PRO staff included), so restricting this list to a
   // fixed set of roles silently dropped real salespeople out of their own report.
-  const roleRoster = state.employees.filter(e => e.roles.some(r => r === "sales_exec" || r === "sales_manager" || ADMIN_LIKE.includes(r)));
+  const roleRoster = state.employees.filter(e => e.active !== false && e.roles.some(r => r === "sales_exec" || r === "sales_manager" || ADMIN_LIKE.includes(r)));
   const creditedNames = new Set(feeInvoices.map(inv => inv.salesPerson).filter(Boolean));
-  const creditedOwners = state.employees.filter(e => creditedNames.has(e.name) && !roleRoster.some(r => r.id === e.id));
+  const creditedOwners = state.employees.filter(e => e.active !== false && creditedNames.has(e.name) && !roleRoster.some(r => r.id === e.id));
   const allOwners = [...roleRoster, ...creditedOwners];
   const owners = salesFilter.length ? allOwners.filter(o => salesFilter.includes(o.id)) : allOwners;
   // Filtered to a subset via the People picker above — a specific salesperson's own report should
@@ -12969,7 +12969,7 @@ function SalesReport({ state, range, periodLabel, salesFilter = [] }) {
 
 function SalesPersonReport({ state, range, salesFilter = [] }) {
   const [view, setView] = useState("table");
-  const allOwners = state.employees.filter(e => e.roles.includes("sales_exec") || e.roles.includes("sales_manager"));
+  const allOwners = state.employees.filter(e => e.active !== false && (e.roles.includes("sales_exec") || e.roles.includes("sales_manager")));
   const owners = salesFilter.length ? allOwners.filter(o => salesFilter.includes(o.id)) : allOwners;
 
   const rows = owners.map(owner => {
@@ -13219,7 +13219,7 @@ function UsersReport({ state, range }) {
   state.employees.forEach(e => e.roles.forEach(r => { roleCounts[r] = (roleCounts[r]||0) + 1; }));
   const distinctRoles = Object.keys(roleCounts).length;
 
-  const rows = state.employees.map(e => {
+  const rows = state.employees.filter(e => e.active !== false).map(e => {
     const attendanceInPeriod = (e.attendance||[]).filter(a => inRange(a.date, range));
     const present = attendanceInPeriod.filter(a=>a.status==="Present").length;
     const absent = attendanceInPeriod.filter(a=>a.status==="Absent").length;
@@ -13276,7 +13276,7 @@ function UsersReport({ state, range }) {
 }
 
 function AttendanceHRReport({ state, range }) {
-  const rows = state.employees.map(e => {
+  const rows = state.employees.filter(e => e.active !== false).map(e => {
     const inPeriod = (e.attendance||[]).filter(a => inRange(a.date, range));
     const present = inPeriod.filter(a=>a.status==="Present").length;
     const absent = inPeriod.filter(a=>a.status==="Absent").length;
@@ -13338,7 +13338,7 @@ function IncentivesReport({ state, range }) {
   const lines = (state.incentiveLines || []).filter(l => inRange(l.created_at, range) && l.status !== "rejected" && l.status !== "revoked");
   const bySalesperson = {};
   lines.forEach(l => { bySalesperson[l.salesperson_id] = (bySalesperson[l.salesperson_id] || 0) + Number(l.final_amount); });
-  const rows = state.employees.map(e => ({ e, incentive: bySalesperson[e.id] || 0 })).filter(r => r.incentive > 0);
+  const rows = state.employees.filter(e => e.active !== false).map(e => ({ e, incentive: bySalesperson[e.id] || 0 })).filter(r => r.incentive > 0);
   const total = rows.reduce((a,r)=>a+r.incentive,0);
 
   return (
@@ -13471,7 +13471,7 @@ function SalesDailyTasksReport({ state, range, salesFilter = [] }) {
   const from = range[0] || "2000-01-01";
   const to = range[1] || today;
   const monthStart = firstOfMonthStr();
-  const allSalesUsers = state.employees.filter(e => e.roles.includes("sales_exec") || e.roles.includes("sales_manager"));
+  const allSalesUsers = state.employees.filter(e => e.active !== false && (e.roles.includes("sales_exec") || e.roles.includes("sales_manager")));
   const salesUsers = salesFilter.length ? allSalesUsers.filter(u => salesFilter.includes(u.id)) : allSalesUsers;
 
   const rows = salesUsers.map(owner => ({
@@ -13928,7 +13928,7 @@ function DataChannelStatus({ done, doneLabel }) {
 // or owned by them, same shape as their own My Data tab but read-only (sending/calling stays with
 // the owning user).
 function DataByUserTab({ state }) {
-  const salesUsers = state.employees.filter(e => e.roles.some(r => ["sales_exec","sales_manager"].includes(r)));
+  const salesUsers = state.employees.filter(e => e.active !== false && e.roles.some(r => ["sales_exec","sales_manager"].includes(r)));
   const [uid, setUid] = useState(salesUsers[0]?.id || "");
   const rows = state.dataRecords.filter(d =>
     (d.dataCategory === "Own" && d.dataOwner === uid) || (d.dataCategory === "Company" && d.assignedUser === uid)
@@ -14264,7 +14264,7 @@ function DataReportsTab({ state, dispatch }) {
   const emailSent = records.filter(d=>d.emailSentAt).length;
   const whatsappSent = records.filter(d=>d.whatsappSentAt).length;
 
-  const userRows = state.employees.filter(e=>e.roles.some(r=>["sales_exec","sales_manager"].includes(r))).map(e => {
+  const userRows = state.employees.filter(e=>e.active !== false && e.roles.some(r=>["sales_exec","sales_manager"].includes(r))).map(e => {
     const act = todayDataActivity(e, state);
     return { e, own: records.filter(d=>d.dataCategory==="Own" && d.dataOwner===e.id).length,
       assigned: records.filter(d=>d.dataCategory==="Company" && d.assignedUser===e.id).length,
