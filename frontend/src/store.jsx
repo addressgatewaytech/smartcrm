@@ -95,10 +95,24 @@ export function useApiStore(enabled) {
   // they already had instead of being wiped to [].
   const refreshAttendance = useCallback(async (employees) => {
     const from = "2000-01-01", to = "2100-01-01";
-    const settled = await Promise.allSettled(employees.map(async (e) => ({ id: e.id, attendance: (await api.hr.attendanceFor(e.id, from, to)).map(mapAttendance) })));
-    const withAtt = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
-    settled.forEach((r, i) => { if (r.status === "rejected") console.error(`Failed to load attendance for "${employees[i]?.id}":`, r.reason); });
-    setState((s) => ({ ...s, employees: s.employees.map((e) => { const found = withAtt.find((w) => w.id === e.id); return found ? { ...e, attendance: found.attendance } : e; }) }));
+    const fetchFor = async (emps) => {
+      const settled = await Promise.allSettled(emps.map(async (e) => ({ id: e.id, attendance: (await api.hr.attendanceFor(e.id, from, to)).map(mapAttendance) })));
+      const ok = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
+      const failed = emps.filter((_, i) => settled[i].status === "rejected");
+      return { ok, failed };
+    };
+    const merge = (ok) => setState((s) => ({ ...s, employees: s.employees.map((e) => { const found = ok.find((w) => w.id === e.id); return found ? { ...e, attendance: found.attendance } : e; }) }));
+
+    const first = await fetchFor(employees);
+    if (first.ok.length) merge(first.ok);
+    if (!first.failed.length) return;
+    // A per-employee request occasionally fails as a transient blip (one request per employee,
+    // fired all at once) — this used to leave that employee's attendance looking empty until the
+    // user manually reloaded the page. Retry the failed ones once after a short pause instead.
+    await new Promise((r) => setTimeout(r, 1500));
+    const retry = await fetchFor(first.failed);
+    if (retry.ok.length) merge(retry.ok);
+    retry.failed.forEach((e) => console.error(`Failed to load attendance for "${e.id}" after retry`));
   }, []);
 
   useEffect(() => {

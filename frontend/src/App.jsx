@@ -10840,10 +10840,9 @@ function AttendanceGridPage({ state, dispatch }) {
     const cells = days.map(d => {
       const date = `${month}-${String(d).padStart(2,"0")}`;
       const isFriday = new Date(year, mon-1, d).getDay() === 5;
-      // An explicit record (e.g. someone marked Present for working a Friday) must win over the
-      // Friday default — it used to be the other way round, which silently dropped those days
-      // from the Present count.
-      const status = byDate[date] || (isFriday ? "Friday" : null);
+      // Friday is a fixed day off — always wins over any record, since it can't be edited to
+      // anything else (see the Friday lock in MarkAttendanceModal).
+      const status = isFriday ? "Friday" : (byDate[date] || null);
       return { date, status };
     });
     const count = (s) => cells.filter(c=>c.status===s).length;
@@ -11606,6 +11605,7 @@ function MarkAttendanceModal({ employees, initialEmployeeId, lockEmployee, date,
   const [saving, setSaving] = useState(false);
   const theDate = date || daysFromNow(0);
   const isToday = theDate === daysFromNow(0);
+  const isFriday = new Date(theDate + "T00:00:00").getDay() === 5;
   const emp = employees.find(x => x.id === employeeId);
   const currentStatus = emp?.attendance.find(a => a.date === theDate)?.status || "Present";
 
@@ -11627,7 +11627,9 @@ function MarkAttendanceModal({ employees, initialEmployeeId, lockEmployee, date,
           {employees.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </div>
-      {emp && (
+      {emp && (isFriday ? (
+        <div className="side-note">Friday is a fixed day off and can't be marked as anything else.</div>
+      ) : (
         <>
           <div style={{ fontSize:12.5, color:"var(--ink-soft)", marginBottom:10 }}>Current status: <Stamp tone={attendanceTone(currentStatus)}>{currentStatus}</Stamp></div>
           <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
@@ -11639,7 +11641,7 @@ function MarkAttendanceModal({ employees, initialEmployeeId, lockEmployee, date,
             ))}
           </div>
         </>
-      )}
+      ))}
       <div style={{ display:"flex", justifyContent:"flex-end", marginTop:18 }}>
         <button className="btn btn-primary" onClick={onClose}>Done</button>
       </div>
