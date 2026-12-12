@@ -4029,11 +4029,15 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                 </div>
               ) : (
                 <div key={r.key} style={{ display:"grid", gridTemplateColumns:gridCols, alignItems:"start", background:r.bg, borderTop:rowBorder }}>
-                  {/* Stays at the row's top (the grid's own alignItems:"start"), level with the
-                      Item Description line — centering it across the whole cell instead put the
-                      number beside the "Required" warning or the Note field once those appeared
-                      below a short/empty description, reading as if the number belonged to them. */}
-                  <div style={{ padding:"10px 12px" }}>{r.number}</div>
+                  {/* Stays at the row's top (the grid's own alignItems:"start") instead of
+                      centering across the whole cell — that used to put the number beside the
+                      "Required" warning or the Note field once those appeared below a short/empty
+                      description, reading as if the number belonged to them. While editing, the
+                      Item Description line is a .doc-paper textarea with its own 9px top padding
+                      (see the .doc-paper textarea rule above) on top of this cell's own 10px, so
+                      the number's top padding is bumped to match — centered on that first line
+                      itself, not just flush with the row's top edge. */}
+                  <div style={{ padding: editingNow ? "19px 12px 10px" : "10px 12px" }}>{r.number}</div>
                   <div style={{ padding:"10px 12px" }}>
                     {editingNow ? (
                       <>
