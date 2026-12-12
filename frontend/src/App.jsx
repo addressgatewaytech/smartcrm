@@ -4029,7 +4029,11 @@ function QuoteItemsCard({ blocks, hasGovItems, hasProfItems, editingNow, gridCol
                 </div>
               ) : (
                 <div key={r.key} style={{ display:"grid", gridTemplateColumns:gridCols, alignItems:"start", background:r.bg, borderTop:rowBorder }}>
-                  <div style={{ padding:"10px 12px", alignSelf:"center" }}>{r.number}</div>
+                  {/* Stays at the row's top (the grid's own alignItems:"start"), level with the
+                      Item Description line — centering it across the whole cell instead put the
+                      number beside the "Required" warning or the Note field once those appeared
+                      below a short/empty description, reading as if the number belonged to them. */}
+                  <div style={{ padding:"10px 12px" }}>{r.number}</div>
                   <div style={{ padding:"10px 12px" }}>
                     {editingNow ? (
                       <>
