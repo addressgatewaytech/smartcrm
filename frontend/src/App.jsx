@@ -804,10 +804,24 @@ function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, pla
   const wrapRef = useRef(null);
   const inputRef = useRef(null);
 
+  // Flips the dropdown above the input, and clamps its height to whichever side it opens on,
+  // when there isn't enough room below — a plain "always below" position (the old behavior) ran
+  // off the bottom of the viewport for a row near the end of a long item list (e.g. a 10th
+  // Professional Fee item), rendering the dropdown invisible below the fold even though it was
+  // technically open.
   const recalc = () => {
     if (!inputRef.current) return;
     const r = inputRef.current.getBoundingClientRect();
-    setRect({ top: r.bottom + 4, left: r.left, width: r.width });
+    const margin = 4, maxDropdownHeight = 220;
+    const spaceBelow = window.innerHeight - r.bottom - margin;
+    const spaceAbove = r.top - margin;
+    const openUpward = spaceBelow < maxDropdownHeight && spaceAbove > spaceBelow;
+    setRect({
+      left: r.left, width: r.width, openUpward,
+      top: openUpward ? undefined : r.bottom + margin,
+      bottom: openUpward ? (window.innerHeight - r.top + margin) : undefined,
+      maxHeight: Math.max(120, Math.min(maxDropdownHeight, openUpward ? spaceAbove : spaceBelow)),
+    });
   };
 
   // Auto-grows to fit the full description instead of scrolling its text sideways inside a fixed
@@ -848,7 +862,7 @@ function ItemDescriptionInput({ value, onChange, onPick, suggestions, style, pla
         onFocus={() => setOpen(true)}
         onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} />
       {open && results.length > 0 && rect && createPortal(
-        <div className="agw-card" style={{ position: "fixed", zIndex: 1000, top: rect.top, left: rect.left, width: rect.width, padding: 6, maxHeight: 220, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
+        <div className="agw-card" style={{ position: "fixed", zIndex: 1000, top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width, padding: 6, maxHeight: rect.maxHeight, overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
           {results.map((s, i) => (
             <div key={i} style={{ padding: "7px 8px", borderRadius: 6, cursor: "pointer" }}
               onMouseDown={e => { e.preventDefault(); onPick(s); setOpen(false); }}>
