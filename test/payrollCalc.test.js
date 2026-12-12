@@ -53,3 +53,16 @@ test("an explicit record on a Friday overrides the Friday default in both direct
   assert.equal(absentOnFriday.absent, 1);
   assert.equal(absentOnFriday.workedDays, 29, "the explicitly-Absent Friday must not be paid like a normal Friday");
 });
+
+test("a mid-month new hire is only paid from their join date, not the 1st", () => {
+  const r = calcPayroll({
+    grossFullPay: 3000, year: 2026, month: 12, attendanceRows: [],
+    today: "2026-12-12", joinedDate: "2026-12-12",
+  });
+  // Dec 1-11 precede joining — not unpaid-Friday or unpaid-Absent, just not employment yet.
+  // Only Dec 12 (today, the join date itself) has elapsed under employment, and it's a Saturday.
+  assert.equal(r.present, 1);
+  assert.equal(r.friday, 0);
+  assert.equal(r.workedDays, 1);
+  assert.equal(r.workingDays, 31, "the full-month daily rate denominator is unaffected by when they joined");
+});

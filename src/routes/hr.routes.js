@@ -237,7 +237,7 @@ async function monthlyPayroll(month) {
   const from = `${month}-01`;
   const to = `${month}-${String(new Date(year, mon, 0).getDate()).padStart(2, "0")}`;
   const employees = await query(
-    `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, u.qid_type,
+    `SELECT u.id AS user_id, u.name, u.emp_code, u.designation, u.qid_type, u.joined_date,
             s.basic_salary, s.hra, s.transport, s.food_allowance, s.other_allowance
      FROM users u LEFT JOIN employee_salary s ON s.user_id = u.id
      WHERE u.active = 1 AND u.list_as_employee = 1 AND u.payroll_exempt = 0 ORDER BY u.name`
@@ -248,7 +248,7 @@ async function monthlyPayroll(month) {
       foodAllowance = Number(e.food_allowance || 0), otherAllowance = Number(e.other_allowance || 0);
     const grossFullPay = basicSalary + hra + transport + foodAllowance + otherAllowance;
     const ownRows = attendanceRows.filter((a) => a.user_id === e.user_id);
-    const calc = calcPayroll({ grossFullPay, year, month: mon, attendanceRows: ownRows });
+    const calc = calcPayroll({ grossFullPay, year, month: mon, attendanceRows: ownRows, joinedDate: e.joined_date });
     return {
       userId: e.user_id, name: e.name, empCode: e.emp_code, designation: e.designation, sponsor: e.qid_type,
       basicSalary, hra, transport, foodAllowance, otherAllowance, grossFullPay, ...calc,

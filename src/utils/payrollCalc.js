@@ -41,8 +41,12 @@ function summarizeAttendance(attendanceRows) {
  * @param {number} month - 1-12
  * @param {Array<{date:string, status:string}>} attendanceRows - this employee's attendance rows within the month
  * @param {string} [today] - "YYYY-MM-DD", defaults to the real current date; only overridable for tests
+ * @param {string} [joinedDate] - "YYYY-MM-DD"; a day before this is unemployed, not unpaid-Friday
+ *   or unpaid-Absent — it's simply skipped, the same as a day that hasn't happened yet. Without
+ *   this, a new hire's first partial month paid out as if they'd worked since the 1st, since an
+ *   unmarked pre-join day looks identical to an unmarked already-elapsed one.
  */
-function calcPayroll({ grossFullPay, year, month, attendanceRows, today }) {
+function calcPayroll({ grossFullPay, year, month, attendanceRows, today, joinedDate }) {
   const workingDays = daysInMonth(year, month);
   const todayStr = today || new Date().toISOString().slice(0, 10);
   const byDate = {};
@@ -52,6 +56,7 @@ function calcPayroll({ grossFullPay, year, month, attendanceRows, today }) {
   let friday = 0;
   for (let d = 1; d <= workingDays; d++) {
     const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    if (joinedDate && dateStr < joinedDate) continue;
     const recorded = byDate[dateStr];
     if (recorded) {
       // An explicit record always wins, even on a Friday (e.g. Present for working a Friday,
