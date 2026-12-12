@@ -675,6 +675,20 @@ const pfPortionOfPayment = (inv, p) => p.pfAmount != null ? Number(p.pfAmount) :
 // True once an invoice's two fee types are both actually present — only then does a payment need
 // to be split between them (see RecordInvoicePaymentModal / EditInvoicePaymentModal).
 const isMixedFeeInvoice = (inv) => Math.max(0, Number(inv.amount) - Number(inv.professionalFeeAmount)) > 0.005 && Number(inv.professionalFeeAmount) > 0.005;
+// What a client still actually owes on one invoice — mirrors the backend's recalcInvoiceStatus
+// exactly: a Professional-Fee-bearing invoice chases only its Professional Fee portion (Government
+// Fee is a pass-through, split out via resolveFeeSplit but never chased as revenue — see
+// pfPortionOfPayment above); a pure Government Fee invoice (professionalFeeAmount 0) has nothing
+// Professional Fee to collect, so it falls back to the full invoice amount instead — same as
+// recalcInvoiceStatus's own fallback. Without this fallback a pure Government Fee invoice's
+// balance always reads 0, hiding "Record payment" forever even though the client still owes the
+// pass-through charge.
+const invoiceBalance = (inv) => {
+  const pf = Number(inv.professionalFeeAmount || 0);
+  if (pf > 0.005) return Math.max(0, pf - paidTowardProfessionalFee(inv));
+  const paid = (inv.payments || []).reduce((a, p) => a + Number(p.amount), 0);
+  return Math.max(0, Number(inv.amount) - paid);
+};
 // Single-quotation model: a quotation's real fee-type makeup can now be a mix — this reflects
 // that in badges/exports instead of a possibly-misleading single "Professional Fee" label.
 const quotationFeeTypeLabel = (q) => {
@@ -6576,9 +6590,7 @@ function CustomerDashboard({ customer: c, state, dispatch, role, userId }) {
   const quoteTotal = (q) => quoteTotals(q.items, q.orderDiscount, q.orderDiscountType || "amount").total;
   const totalInvoiced = invoices.reduce((a,inv) => a + inv.amount, 0);
   const totalPaid = invoices.reduce((a,inv) => a + inv.payments.reduce((x,p)=>x+p.amount,0), 0);
-  // Outstanding/balance only ever counts the Professional Fee portion — Government Fee is a
-  // pass-through the client owes regardless of what Address Gateway is chasing to collect.
-  const totalBalance = invoices.reduce((a,inv) => a + Math.max(0, inv.professionalFeeAmount - paidTowardProfessionalFee(inv)), 0);
+  const totalBalance = invoices.reduce((a,inv) => a + invoiceBalance(inv), 0);
 
   const jobStatusCounts = jobCards.reduce((acc,j) => { acc[j.status] = (acc[j.status]||0)+1; return acc; }, {});
 
@@ -6629,7 +6641,7 @@ function CustomerDashboard({ customer: c, state, dispatch, role, userId }) {
           <tbody>
             {invoices.map(inv => {
               const paid = inv.payments.reduce((a,p)=>a+p.amount,0);
-              const balance = Math.max(0, inv.professionalFeeAmount - paidTowardProfessionalFee(inv));
+              const balance = invoiceBalance(inv);
               const invService = state.salesOrders.find(so=>so.id===inv.salesOrderId)?.service || state.subscriptions.find(s=>s.id===inv.subscriptionId)?.plan || "—";
               return (
                 <tr key={inv.id}>
@@ -7597,7 +7609,7 @@ function InvoicesPage({ state, dispatch, role, highlightId, onHighlightHandled, 
           </div>
           <button className="btn btn-sm" onClick={()=>exportCSV("invoices.csv",
             ["Invoice ID","Created","Customer","Sales Person","Service","Fee Type","Amount","Paid","Balance","Due","Status"],
-            rows.map(inv=>{ const paid = inv.payments.reduce((a,p)=>a+p.amount,0); return [inv.id, inv.createdAt, inv.customer, inv.salesPerson||"", inv.service||"", inv.feeType||"Professional Fee", inv.amount, paid, Math.max(0, inv.professionalFeeAmount-paidTowardProfessionalFee(inv)), inv.dueDate, inv.status]; }))}>
+            rows.map(inv=>{ const paid = inv.payments.reduce((a,p)=>a+p.amount,0); return [inv.id, inv.createdAt, inv.customer, inv.salesPerson||"", inv.service||"", inv.feeType||"Professional Fee", inv.amount, paid, invoiceBalance(inv), inv.dueDate, inv.status]; }))}>
             <Download size={13}/> Export
           </button>
         </div>
@@ -7609,7 +7621,7 @@ function InvoicesPage({ state, dispatch, role, highlightId, onHighlightHandled, 
           <tbody>
             {pg.pageRows.map((inv, i) => {
               const paid = inv.payments.reduce((a,p)=>a+p.amount,0);
-              const balance = Math.max(0, inv.professionalFeeAmount - paidTowardProfessionalFee(inv));
+              const balance = invoiceBalance(inv);
               const isHighlighted = highlightId === inv.id;
               return (
                 <tr key={inv.id} id={`inv-row-${inv.id}`}
@@ -7874,7 +7886,7 @@ function EditInvoiceModal({ invoice, dispatch, onClose }) {
 // without needing its own separate accounting. A reason is required, same spirit as a payment
 // correction always needing one.
 function RecordInvoicePaymentModal({ invoice, dispatch, onClose, onRecorded, isRefund = false }) {
-  const balance = Math.max(0, invoice.professionalFeeAmount - paidTowardProfessionalFee(invoice));
+  const balance = invoiceBalance(invoice);
   const mixed = isMixedFeeInvoice(invoice);
   const [amount, setAmount] = useState(isRefund ? "" : balance);
   const [mode, setMode] = useState("Bank Transfer");
@@ -8653,7 +8665,6 @@ function NewChequeModal({ state, dispatch, onClose }) {
   const [depositDate, setDepositDate] = useState(daysFromNow(0));
   const [notes, setNotes] = useState("");
 
-  const invoiceBalance = (i) => i.professionalFeeAmount - paidTowardProfessionalFee(i);
   const unpaidInvoices = state.invoices.filter(i => i.status !== "Paid" && (!partyName || i.customer === partyName));
 
   return (
