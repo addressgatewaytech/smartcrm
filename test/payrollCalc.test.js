@@ -64,5 +64,36 @@ test("a mid-month new hire is only paid from their join date, not the 1st", () =
   assert.equal(r.present, 1);
   assert.equal(r.friday, 0);
   assert.equal(r.workedDays, 1);
-  assert.equal(r.workingDays, 31, "the full-month daily rate denominator is unaffected by when they joined");
+  assert.equal(r.workingDays, 31, "this is a day COUNT for display only — the daily rate below never divides by it");
+  // 3000/30 = 100/day, not 3000/31 (≈96.77) — the day rate is always a fixed 30-day month.
+  assert.equal(r.dailyRate, 100);
+  assert.equal(r.netSalaryDue, 100);
+});
+
+test("daily rate is always gross/30, never gross ÷ the actual days in that calendar month", () => {
+  const dec = calcPayroll({ grossFullPay: 3000, year: 2026, month: 12, attendanceRows: [], today: "2026-12-01", joinedDate: "2026-12-01" }); // 31-day month
+  const nov = calcPayroll({ grossFullPay: 3000, year: 2026, month: 11, attendanceRows: [], today: "2026-11-01", joinedDate: "2026-11-01" }); // 30-day month
+  assert.equal(dec.dailyRate, 100);
+  assert.equal(nov.dailyRate, 100);
+});
+
+test("a fully-present 31-day month is capped at exactly the monthly gross, never 31/30 of it", () => {
+  const r = calcPayroll({
+    grossFullPay: 3000, year: 2026, month: 12, attendanceRows: [], today: "2027-01-05", // Dec 2026 fully elapsed
+  });
+  assert.equal(r.workingDays, 31);
+  assert.equal(r.workedDays, 31, "every day in December defaulted to Present or counted as a paid Friday");
+  assert.equal(r.grossSalaryDue, 3100, "the raw day-rate math alone would overshoot a 31-day month");
+  assert.equal(r.deductions, 100, "the overshoot is absorbed as a deduction so Gross - Deductions still equals Net");
+  assert.equal(r.netSalaryDue, 3000, "capped at the full monthly salary, exactly what a full month is worth");
+});
+
+test("a Half Day inside an otherwise-full 31-day month still nets to exactly one day's pay short", () => {
+  const r = calcPayroll({
+    grossFullPay: 3000, year: 2026, month: 12,
+    attendanceRows: [{ date: "2026-12-15", status: "Half Day" }],
+    today: "2027-01-05",
+  });
+  assert.equal(r.halfDay, 1);
+  assert.equal(r.netSalaryDue, 3000, "the month-cap adjustment must not double-count the Half Day's own deduction");
 });

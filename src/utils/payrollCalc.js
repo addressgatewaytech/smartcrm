@@ -16,6 +16,14 @@
 // month hasn't been worked yet and must not be paid for.
 const STATUS_KEYS = ["Present", "Sick Leave", "Annual Leave", "Lay Off", "Half Day", "Absent"];
 
+// The daily rate is always gross-monthly-pay ÷ 30, never ÷ the actual 28-31 days in that
+// particular calendar month — standard GCC payroll practice (Qatar Labour Law Art. 50's "monthly
+// wage ÷ 30" day-rate), used company-wide for every partial-period calculation: a new joiner's
+// first part-month, Half Day deductions, etc. Attendance itself is still counted against the real
+// calendar (daysInMonth below) since Fridays/leaves have to land on the real date they occurred —
+// only the money-per-day conversion uses the fixed 30.
+const DAILY_RATE_DIVISOR_DAYS = 30;
+
 function daysInMonth(year, month /* 1-12 */) {
   return new Date(year, month, 0).getDate();
 }
@@ -71,11 +79,17 @@ function calcPayroll({ grossFullPay, year, month, attendanceRows, today, joinedD
     }
   }
 
-  const dailyRate = workingDays > 0 ? grossFullPay / workingDays : 0;
+  const dailyRate = grossFullPay / DAILY_RATE_DIVISOR_DAYS;
   const workedDays = counts.Present + friday + counts["Sick Leave"] + counts["Annual Leave"] + counts["Lay Off"] + counts["Half Day"] * 0.5;
   const grossSalaryDue = dailyRate * workedDays;
   const halfDayDeduction = dailyRate * counts["Half Day"] * 0.5;
-  const deductions = halfDayDeduction;
+  // A month with 31 (or, with enough paid days, more than 30) worked days would otherwise price
+  // out above the employee's actual monthly salary purely because the calendar ran long — e.g. a
+  // fully-present 31-day December paying 31/30 of gross. monthCapAdjustment folds that overflow
+  // into deductions so Gross Salary Due minus Deductions still lands exactly on Net Salary Due,
+  // capped at the full monthly gross, instead of leaving an unexplained gap between the two.
+  const monthCapAdjustment = Math.max(0, grossSalaryDue - halfDayDeduction - grossFullPay);
+  const deductions = halfDayDeduction + monthCapAdjustment;
   const netSalaryDue = grossSalaryDue - deductions;
 
   return {
