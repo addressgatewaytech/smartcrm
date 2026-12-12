@@ -81,7 +81,7 @@ router.get("/:token", async (req, res) => {
 router.patch("/:token", async (req, res) => {
   const [row] = await query("SELECT user_id, status FROM employee_onboarding WHERE invite_token = ?", [req.params.token]);
   if (!row) return res.status(404).json({ error: "This invite link is invalid." });
-  if (!["Draft", "Rejected"].includes(row.status)) return res.status(400).json({ error: "This form can't be edited once submitted." });
+  if (row.status === "Approved") return res.status(400).json({ error: "This form can't be edited once approved." });
   const clean = sanitizeBody(req.body);
   const setClause = ONBOARDING_COLUMNS.map((c) => `${c} = ?`).join(", ");
   const params = ONBOARDING_COLUMNS.map((c) => (JSON_COLUMNS.has(c) ? JSON.stringify(clean[c]) : clean[c]));

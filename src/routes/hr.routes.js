@@ -320,8 +320,8 @@ router.get("/onboarding/me", async (req, res) => {
 
 router.patch("/onboarding/me", async (req, res) => {
   const [existing] = await query("SELECT status FROM employee_onboarding WHERE user_id = ?", [req.user.id]);
-  if (existing && !["Draft", "Rejected"].includes(existing.status)) {
-    return res.status(400).json({ error: "This form can't be edited once submitted." });
+  if (existing && existing.status === "Approved") {
+    return res.status(400).json({ error: "This form can't be edited once approved." });
   }
   await saveOnboarding(req.user.id, req.body);
   res.json({ ok: true });

@@ -251,11 +251,12 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
 
   useEffect(() => { load(); }, [employee.id]);
 
-  // An employee can only edit their own form before it's been decided on (matches the backend's
-  // own PATCH /onboarding/me gate). Admin/HR can always edit it, even once Approved — e.g. to fix
-  // a typo spotted later — via the explicit "Edit" toggle below, so an approved form doesn't sit
-  // silently unlocked by default.
-  const canEdit = isOwner ? ["Draft", "Rejected"].includes(form?.status) : (isAdmin && (["Draft", "Rejected"].includes(form?.status) || adminEditing));
+  // An employee can edit their own form any time before it's approved — Draft, Submitted or
+  // Rejected — matching the backend's own PATCH /onboarding/me gate; only Approved locks it.
+  // Admin/HR can always edit it, even once Approved — e.g. to fix a typo spotted later — via the
+  // explicit "Edit" toggle below, so a submitted or approved form doesn't sit silently unlocked
+  // by default.
+  const canEdit = isOwner ? form?.status !== "Approved" : (isAdmin && (["Draft", "Rejected"].includes(form?.status) || adminEditing));
 
   const save = async () => {
     setSaving(true); setError(""); setSaved(false);
@@ -383,7 +384,7 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {form.status === "Approved" && <button className="btn btn-sm" disabled={downloading} onClick={downloadPdf}><Download size={13} /> {downloading ? "Generating…" : "Download PDF"}</button>}
-          {isAdmin && form.status === "Approved" && (
+          {isAdmin && ["Submitted", "Approved"].includes(form.status) && (
             adminEditing
               ? <button className="btn btn-sm" onClick={() => setAdminEditing(false)}><Check size={13} /> Done editing</button>
               : <button className="btn btn-sm" onClick={() => setAdminEditing(true)}><Pencil size={13} /> Edit</button>
@@ -429,7 +430,7 @@ export function EmployeeOnboardingTab({ dispatch, employee, isAdmin, userId }) {
       {canEdit && (
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
           <button className="btn btn-sm" disabled={saving} onClick={save}><Save size={14} /> {saved ? "Saved" : adminEditing ? "Save" : "Save draft"}</button>
-          {isOwner && <button className="btn btn-primary" disabled={submitting} onClick={submit}><Send size={14} /> {submitting ? "Submitting…" : "Submit"}</button>}
+          {isOwner && ["Draft", "Rejected"].includes(form.status) && <button className="btn btn-primary" disabled={submitting} onClick={submit}><Send size={14} /> {submitting ? "Submitting…" : "Submit"}</button>}
         </div>
       )}
     </div>
@@ -517,7 +518,6 @@ export function PublicEmployeeOnboardingPage({ token }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -528,7 +528,6 @@ export function PublicEmployeeOnboardingPage({ token }) {
         if (cancelled) return;
         setEmployeeName(data.employee_name || "");
         setForm(normalizeForm(data));
-        setSubmitted(!["Draft", "Rejected"].includes(data.status));
       })
       .catch(() => { if (!cancelled) setNotFound(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -560,7 +559,7 @@ export function PublicEmployeeOnboardingPage({ token }) {
       if (!res.ok) throw new Error("save failed");
       const res2 = await fetch(`/api/public/employee-onboarding/${token}/submit`, { method: "POST" });
       if (!res2.ok) throw new Error("submit failed");
-      setSubmitted(true);
+      setForm((f) => ({ ...f, status: "Submitted" }));
     } catch {
       setError("Couldn't submit — please check your connection and try again.");
     } finally {
@@ -592,21 +591,25 @@ export function PublicEmployeeOnboardingPage({ token }) {
         </div>
         <div style={{ borderTop: "1px solid var(--hair)", margin: "18px 0 16px" }} />
 
-        {submitted ? (
+        {form.status === "Approved" ? (
           <div className="side-note" style={{ borderColor: "var(--success)", marginBottom: 20 }}>
-            Thank you — your details have been submitted and are now with HR for review.
+            Your details have been approved. Contact HR if anything needs to change.
+          </div>
+        ) : form.status === "Submitted" ? (
+          <div className="side-note" style={{ borderColor: "var(--success)", marginBottom: 20 }}>
+            Thank you — your details have been submitted and are now with HR for review. You can still make changes below if needed.
           </div>
         ) : (
           <p className="modal-sub" style={{ marginTop: 0, marginBottom: 20 }}>Please fill in your details below. If you're unsure about something, leave it blank and HR will follow up.</p>
         )}
 
-        <EmployeeOnboardingFormFields form={form} setForm={setForm} readOnly={submitted} />
+        <EmployeeOnboardingFormFields form={form} setForm={setForm} readOnly={form.status === "Approved"} />
 
         {error && <div className="side-note" style={{ borderColor: "#EFC3BC", background: "var(--danger-tint)", marginTop: 12 }}>{error}</div>}
-        {!submitted && (
+        {form.status !== "Approved" && (
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
             <button className="btn" disabled={saving} onClick={save}>{saved ? "Saved" : "Save draft"}</button>
-            <button className="btn btn-primary" disabled={submitting} onClick={submit}>{submitting ? "Submitting…" : "Submit"}</button>
+            {["Draft", "Rejected"].includes(form.status) && <button className="btn btn-primary" disabled={submitting} onClick={submit}>{submitting ? "Submitting…" : "Submit"}</button>}
           </div>
         )}
       </div>
