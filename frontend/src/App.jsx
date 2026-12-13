@@ -2562,12 +2562,6 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
     { label: "Cancelled", value: jobsCancelled, page: "jobs", sub: "All time" },
     { label: (role === "ops_member" || role === "pro") ? "Assigned to me" : "Unassigned jobs", value: (role === "ops_member" || role === "pro") ? myJobs.length : state.jobCards.filter(j=>j.assignees.length===0).length, page: "jobs", sub: "Right now" },
     ...myLeadKpis,
-  ] : role === "accounts" ? [
-    { label: "Outstanding balance", value: money(outstanding), page: "invoices", sub: "Live balance" },
-    { label: "Invoiced this period", value: money(periodInvoiced), page: "invoices", sub: periodLabel, trend: pctChange(periodInvoiced, prevPeriodInvoiced) },
-    { label: "Collected this period", value: money(periodCollected), page: "invoices", sub: periodLabel, trend: pctChange(periodCollected, prevPeriodCollected) },
-    { label: "Paid in full", value: state.invoices.filter(i=>i.status==="Paid").length, page: "invoices", sub: "All time" },
-    ...myLeadKpis,
   ] : role === "hr" ? [
     { label: "Employees", value: state.employees.length, page: "hr", sub: "Active now" },
     { label: "Documents expiring", value: state.employees.flatMap(e=>e.docs).filter(d=>docState(d.expiry).label!=="Valid").length, page: "hr", sub: "Needs attention" },
@@ -3075,21 +3069,6 @@ function Dashboard({ state, dispatch, role, userId, setPage, onOpenExpiredCustom
                 {jobsByStatus.length === 0 ? <Empty icon={ClipboardList} text="No job cards yet." /> : <DonutChart data={jobsByStatus} centerLabel="job cards" />}
               </div>
             </div>
-          ) : role === "accounts" ? (
-            <>
-              <div className="agw-card">
-                <strong style={{ fontSize: 14 }}>Invoices by status</strong>
-                <div style={{ marginTop: 16 }}>
-                  {invoicesByStatus.length === 0 ? <Empty icon={Receipt} text="No invoices yet." /> : <DonutChart data={invoicesByStatus} centerLabel="invoices" />}
-                </div>
-              </div>
-              <div className="agw-card">
-                <strong style={{ fontSize: 14 }}>Collections — last 6 months</strong>
-                <div style={{ marginTop: 16 }}>
-                  <LineChart series={[{ label:"Collected", points: collectedByMonth, color:"var(--brand)" }]} labels={monthLabels} formatY={(n)=>n>=1000?`${Math.round(n/1000)}k`:n} />
-                </div>
-              </div>
-            </>
           ) : role === "hr" ? (
             <div className="agw-card">
               <Empty icon={BarChart3} text="Charts for HR are on the roadmap — check Reports for attendance and leave breakdowns." />

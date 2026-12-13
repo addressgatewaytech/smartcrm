@@ -10,12 +10,14 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.get("/", async (req, res) => {
-  // Admin-tier, Sales/Ops Manager, and PRO Head see every job card — everyone else only theirs.
-  const isExempt = isAdminLike(req.user.roles) || req.user.roles.includes("viewer") || req.user.roles.includes("sales_manager") || req.user.roles.includes("ops_manager") || req.user.roles.includes("pro_head");
+  // Admin-tier, Sales/Ops Manager, PRO Head, and Accounts see every job card — Accounts needs
+  // this to sign off on any job card awaiting their approval (see POST /direct below), not just
+  // ones traced back to a quotation they happen to own — everyone else only theirs.
+  const isExempt = isAdminLike(req.user.roles) || req.user.roles.includes("viewer") || req.user.roles.includes("sales_manager") || req.user.roles.includes("ops_manager") || req.user.roles.includes("pro_head") || req.user.roles.includes("accounts");
   const isOpsMember = !isExempt && (req.user.roles.includes("ops_member") || req.user.roles.includes("pro"));
-  // Anyone not exempt and not scoped by assignment above (sales_exec, accounts, hr, data_manager,
+  // Anyone not exempt and not scoped by assignment above (sales_exec, hr, data_manager,
   // lead_manager, or any other role granted Job Cards access) falls back to the same traceable
-  // quotation-ownership scoping used everywhere else — accounts/hr/data_manager have no natural
+  // quotation-ownership scoping used everywhere else — hr/data_manager have no natural
   // "assignee" concept here, so this is the closest available "did I bring this job in" proxy,
   // and it's what previously left them unscoped entirely (seeing every job card in the company).
   const isOwnerScoped = !isExempt && !isOpsMember;
