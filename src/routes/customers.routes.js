@@ -127,11 +127,16 @@ router.get("/", async (req, res) => {
   // reasoning as Ops Manager/Ops Team Member already seeing every Job Card). A plain "pro" is not
   // exempted — same as any other individual contributor, they only see customers they can trace
   // ownership to.
+  // Accounts also sees every customer, read-only — same reasoning as their full Quotations/Sales
+  // Orders/Invoices visibility (they reconcile every client's financials, not just ones a sales
+  // rep happened to bring in). This only widens what GET / returns; PATCH/DELETE below stay gated
+  // by requireRoleOrModuleEditOrOwnCustomer/requireRole, so Accounts still needs the Customers
+  // Module Access edit grant (or to own the record) to actually change anything.
   // An explicit can_edit grant on the Customers module (Users & Roles > Module Access) is also
   // exempt — a deliberate per-person elevation (e.g. someone whose whole job is KYC upkeep across
   // the client base) without changing their actual role and everything role-driven that comes
   // with it (approval authority, KPI shape, other module access, ...).
-  const canSeeAll = isAdminLike(req.user.roles) || req.user.roles.includes("viewer") || req.user.roles.includes("sales_manager") || req.user.roles.includes("ops_manager") || req.user.roles.includes("ops_member") || req.user.roles.includes("pro_head") || (await hasModuleEdit(req.user.id, "customers"));
+  const canSeeAll = isAdminLike(req.user.roles) || req.user.roles.includes("viewer") || req.user.roles.includes("sales_manager") || req.user.roles.includes("ops_manager") || req.user.roles.includes("ops_member") || req.user.roles.includes("pro_head") || req.user.roles.includes("accounts") || (await hasModuleEdit(req.user.id, "customers"));
   // A manual sales_person_override must also win here, not just in the displayed salesPerson
   // below — otherwise reassigning a customer to someone else leaves it invisible to them (still
   // scoped by the old computed owner) while showing their name on the card, which is exactly

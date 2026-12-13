@@ -64,9 +64,11 @@ function parseRow(r) {
 }
 
 router.get("/", async (req, res) => {
-  // Same visibility rule as /leads and /deals — only Sales/Ops Manager and Admin-tier see
-  // everyone's quotations; everyone else only their own.
-  const canSeeAll = isAdminLike(req.user.roles) || req.user.roles.includes("viewer") || req.user.roles.includes("sales_manager") || req.user.roles.includes("ops_manager");
+  // Same visibility rule as /leads and /deals — Sales/Ops Manager and Admin-tier see everyone's
+  // quotations; Accounts also does (they reconcile every quotation's Professional Fee against
+  // what's actually been invoiced/collected, same reasoning as their full Sales Orders/Invoices
+  // visibility) — everyone else only their own.
+  const canSeeAll = isAdminLike(req.user.roles) || req.user.roles.includes("viewer") || req.user.roles.includes("sales_manager") || req.user.roles.includes("ops_manager") || req.user.roles.includes("accounts");
   const rows = canSeeAll
     ? await query("SELECT * FROM quotations ORDER BY created_at DESC")
     : await query("SELECT * FROM quotations WHERE owner = ? OR owner IS NULL ORDER BY created_at DESC", [req.user.id]);
