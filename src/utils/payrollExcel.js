@@ -3,7 +3,7 @@
 const XLSX = require("xlsx");
 const { daysInMonth, countFridays } = require("./payrollCalc");
 
-const STATUS_CODE = { Present: "P", "Sick Leave": "SL", "Annual Leave": "A.Leave", "Lay Off": "Lay Off", "Half Day": "HF", Absent: "A" };
+const STATUS_CODE = { Present: "P", "Sick Leave": "SL", "Annual Leave": "A.Leave", "Lay Off": "Lay Off", "Half Day": "HF", Absent: "A", Holiday: "HD" };
 
 const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -30,7 +30,7 @@ function buildPayrollWorkbook(month, payroll, attendanceRows) {
 
   const attHeader = ["Serial #", "Staff File #", "Employee Name", "Job Title",
     ...Array.from({ length: totalDays }, (_, d) => d + 1),
-    "Present", "Friday", "Sick Leave", "Annual Leave", "Lay Off", "Half Day", "Absent", "Total"];
+    "Present", "Friday", "Sick Leave", "Annual Leave", "Lay Off", "Half Day", "Absent", "Holiday", "Total"];
   const attRows = payroll.map((p, i) => {
     const byDate = {};
     attendanceRows.filter((a) => a.user_id === p.userId).forEach((a) => { byDate[a.date] = a.status; });
@@ -42,8 +42,8 @@ function buildPayrollWorkbook(month, payroll, attendanceRows) {
       return status ? (STATUS_CODE[status] || status) : "";
     });
     return [i + 1, p.empCode || "", p.name, p.designation || "", ...dayCells,
-      p.present, friday, p.sickLeave, p.annualLeave, p.layOff, p.halfDay, p.absent,
-      p.present + friday + p.sickLeave + p.annualLeave + p.layOff + p.halfDay + p.absent];
+      p.present, friday, p.sickLeave, p.annualLeave, p.layOff, p.halfDay, p.absent, p.holiday,
+      p.present + friday + p.sickLeave + p.annualLeave + p.layOff + p.halfDay + p.absent + p.holiday];
   });
 
   const wb = XLSX.utils.book_new();

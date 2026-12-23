@@ -14,7 +14,11 @@
 // Worked Days (this used to undercount real worked days, e.g. showing "11/31"). That default only
 // applies to a day that has already happened, though — an unmarked day later in an in-progress
 // month hasn't been worked yet and must not be paid for.
-const STATUS_KEYS = ["Present", "Sick Leave", "Annual Leave", "Lay Off", "Half Day", "Absent"];
+//
+// Holiday (a public/company holiday HR marks explicitly, shown as "HD") is paid in full with no
+// deduction, same as Present — kept as its own key rather than folded into Present so reports can
+// still show how many of an employee's paid days were an actual holiday versus worked.
+const STATUS_KEYS = ["Present", "Sick Leave", "Annual Leave", "Lay Off", "Half Day", "Absent", "Holiday"];
 
 // The daily rate is always gross-monthly-pay ÷ 30, never ÷ the actual 28-31 days in that
 // particular calendar month — standard GCC payroll practice (Qatar Labour Law Art. 50's "monthly
@@ -38,7 +42,7 @@ function countFridays(year, month) {
 }
 
 function summarizeAttendance(attendanceRows) {
-  const counts = { Present: 0, "Sick Leave": 0, "Annual Leave": 0, "Lay Off": 0, "Half Day": 0, Absent: 0 };
+  const counts = { Present: 0, "Sick Leave": 0, "Annual Leave": 0, "Lay Off": 0, "Half Day": 0, Absent: 0, Holiday: 0 };
   attendanceRows.forEach((r) => { if (counts[r.status] != null) counts[r.status]++; });
   return counts;
 }
@@ -60,7 +64,7 @@ function calcPayroll({ grossFullPay, year, month, attendanceRows, today, joinedD
   const byDate = {};
   attendanceRows.forEach((r) => { byDate[r.date] = r.status; });
 
-  const counts = { Present: 0, "Sick Leave": 0, "Annual Leave": 0, "Lay Off": 0, "Half Day": 0, Absent: 0 };
+  const counts = { Present: 0, "Sick Leave": 0, "Annual Leave": 0, "Lay Off": 0, "Half Day": 0, Absent: 0, Holiday: 0 };
   let friday = 0;
   for (let d = 1; d <= workingDays; d++) {
     const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -80,7 +84,7 @@ function calcPayroll({ grossFullPay, year, month, attendanceRows, today, joinedD
   }
 
   const dailyRate = grossFullPay / DAILY_RATE_DIVISOR_DAYS;
-  const workedDays = counts.Present + friday + counts["Sick Leave"] + counts["Annual Leave"] + counts["Lay Off"] + counts["Half Day"] * 0.5;
+  const workedDays = counts.Present + friday + counts["Sick Leave"] + counts["Annual Leave"] + counts["Lay Off"] + counts["Half Day"] * 0.5 + counts.Holiday;
   const grossSalaryDue = dailyRate * workedDays;
   const halfDayDeduction = dailyRate * counts["Half Day"] * 0.5;
   // A month with 31 (or, with enough paid days, more than 30) worked days would otherwise price
@@ -95,7 +99,7 @@ function calcPayroll({ grossFullPay, year, month, attendanceRows, today, joinedD
   return {
     workingDays, friday,
     present: counts.Present, sickLeave: counts["Sick Leave"], annualLeave: counts["Annual Leave"],
-    layOff: counts["Lay Off"], halfDay: counts["Half Day"], absent: counts.Absent,
+    layOff: counts["Lay Off"], halfDay: counts["Half Day"], absent: counts.Absent, holiday: counts.Holiday,
     dailyRate, workedDays, grossSalaryDue, halfDayDeduction, deductions, netSalaryDue,
   };
 }

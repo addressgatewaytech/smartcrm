@@ -97,3 +97,14 @@ test("a Half Day inside an otherwise-full 31-day month still nets to exactly one
   assert.equal(r.halfDay, 1);
   assert.equal(r.netSalaryDue, 3000, "the month-cap adjustment must not double-count the Half Day's own deduction");
 });
+
+test("a Holiday is paid in full, same as Present, with no deduction", () => {
+  const r = calcPayroll({
+    grossFullPay: 3000, year: 2026, month: 11,
+    attendanceRows: [{ date: "2026-11-05", status: "Holiday" }],
+    today: "2026-12-08",
+  });
+  assert.equal(r.holiday, 1);
+  assert.equal(r.workedDays, 30, "the Holiday counts as a full paid day, same as every other already-elapsed day this fully-worked month");
+  assert.equal(r.deductions, 0);
+});

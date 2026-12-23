@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   id          VARCHAR(30) PRIMARY KEY,
   user_id     VARCHAR(20) NOT NULL,
   date        DATE NOT NULL,
-  status      ENUM('Present','Sick Leave','Annual Leave','Lay Off','Half Day','Absent') NOT NULL DEFAULT 'Present',
+  status      ENUM('Present','Sick Leave','Annual Leave','Lay Off','Half Day','Absent','Holiday') NOT NULL DEFAULT 'Present',
   in_time     VARCHAR(8),
   out_time    VARCHAR(8),
   marked_by   VARCHAR(20),

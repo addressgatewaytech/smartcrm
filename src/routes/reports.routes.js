@@ -114,7 +114,9 @@ router.get("/attendance-hr", async (req, res) => {
   const out = [];
   for (const u of users) {
     const att = await query("SELECT status, COUNT(*) AS c FROM attendance WHERE user_id = ? AND date BETWEEN ? AND ? GROUP BY status", [u.id, from, to]);
-    const present = att.find((a) => a.status === "Present")?.c || 0;
+    // A Holiday counts toward the rate the same as Present — it's a fully paid day with no
+    // deduction, not a miss, so it shouldn't drag down someone's attendance rate.
+    const present = (att.find((a) => a.status === "Present")?.c || 0) + (att.find((a) => a.status === "Holiday")?.c || 0);
     const marked = att.reduce((a, x) => a + x.c, 0);
     const pending = await query("SELECT COUNT(*) AS c FROM leave_requests WHERE user_id = ? AND status = 'Pending'", [u.id]);
     out.push({ ...u, attendanceRate: marked ? Math.round((present / marked) * 100) : null, pendingLeave: pending[0].c });

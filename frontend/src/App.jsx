@@ -9958,16 +9958,19 @@ function QuotationIncentivePanel({ quotationId }) {
 
 // Matches the company's monthly payroll-attendance sheet. "Friday" isn't in this list — it's
 // never stored as an attendance row, only derived from the date wherever the grid is shown.
-const ATTENDANCE_STATUSES = ["Present","Sick Leave","Annual Leave","Lay Off","Half Day","Absent"];
-const ATTENDANCE_CODE = { Present:"P", "Sick Leave":"SL", "Annual Leave":"AL", "Lay Off":"LF", "Half Day":"HF", Absent:"A", Friday:"F" };
+// Holiday (a public/company holiday) is fully paid with no deduction, same as Present — see
+// payrollCalc.js's workedDays — but kept as its own status, shown as "HD", so it's visibly
+// distinct from an ordinary worked day on the grid and in reports.
+const ATTENDANCE_STATUSES = ["Present","Sick Leave","Annual Leave","Lay Off","Half Day","Absent","Holiday"];
+const ATTENDANCE_CODE = { Present:"P", "Sick Leave":"SL", "Annual Leave":"AL", "Lay Off":"LF", "Half Day":"HF", Absent:"A", Holiday:"HD", Friday:"F" };
 // "Leave" here (as opposed to "Sick Leave"/"Annual Leave") isn't an attendance status at all — it's
 // the display-only override label used where an approved leave_requests row takes priority over
 // whatever's marked in attendance for today (see onLeaveToday call sites).
-const attendanceTone = (status) => status === "Present" ? "success" : status === "Absent" ? "danger" : status === "Half Day" ? "warning" : status === "Sick Leave" ? "info" : status === "Annual Leave" ? "gold" : status === "Lay Off" ? "neutral" : status === "Leave" ? "info" : "neutral";
+const attendanceTone = (status) => status === "Present" ? "success" : status === "Absent" ? "danger" : status === "Half Day" ? "warning" : status === "Sick Leave" ? "info" : status === "Annual Leave" ? "gold" : status === "Lay Off" ? "neutral" : status === "Holiday" ? "info" : status === "Leave" ? "info" : "neutral";
 // Full cell colour-coding for the Attendance grid, like an Excel conditional-formatting legend —
 // one background/foreground pair per status, reusing the app's existing tone palette.
-const ATTENDANCE_BG = { Present:"var(--success-tint)", "Sick Leave":"var(--info-tint)", "Annual Leave":"var(--gold-tint)", "Lay Off":"#F0EEE7", "Half Day":"var(--warning-tint)", Absent:"var(--danger-tint)", Friday:"var(--page)" };
-const ATTENDANCE_FG = { Present:"var(--success)", "Sick Leave":"var(--info)", "Annual Leave":"var(--gold)", "Lay Off":"var(--ink-soft)", "Half Day":"var(--warning)", Absent:"var(--danger)", Friday:"var(--ink-soft)" };
+const ATTENDANCE_BG = { Present:"var(--success-tint)", "Sick Leave":"var(--info-tint)", "Annual Leave":"var(--gold-tint)", "Lay Off":"#F0EEE7", "Half Day":"var(--warning-tint)", Absent:"var(--danger-tint)", Holiday:"#EFE7FB", Friday:"var(--page)" };
+const ATTENDANCE_FG = { Present:"var(--success)", "Sick Leave":"var(--info)", "Annual Leave":"var(--gold)", "Lay Off":"var(--ink-soft)", "Half Day":"var(--warning)", Absent:"var(--danger)", Holiday:"#7C4DFF", Friday:"var(--ink-soft)" };
 
 function HrPage({ state, dispatch, role, userId, glassTheme }) {
   const isAdmin = ADMIN_LIKE.includes(role) || role === "hr";
@@ -10859,7 +10862,7 @@ function AttendanceGridPage({ state, dispatch }) {
     });
     const count = (s) => cells.filter(c=>c.status===s).length;
     return { e, cells, present: count("Present"), friday: count("Friday"), sickLeave: count("Sick Leave"),
-      annualLeave: count("Annual Leave"), layOff: count("Lay Off"), halfDay: count("Half Day"), absent: count("Absent") };
+      annualLeave: count("Annual Leave"), layOff: count("Lay Off"), halfDay: count("Half Day"), absent: count("Absent"), holiday: count("Holiday") };
   });
 
   return (
@@ -10871,8 +10874,8 @@ function AttendanceGridPage({ state, dispatch }) {
           <button className="btn btn-sm btn-ghost" onClick={()=>setMonth(m=>shiftMonth(m,1))}>›</button>
         </div>
         <button className="btn btn-sm" onClick={()=>exportCSV(`attendance-${month}.csv`,
-          ["Name", ...days.map(d=>String(d)), "Present","Friday","Sick Leave","Annual Leave","Lay Off","Half Day","Absent"],
-          rows.map(r=>[r.e.name, ...r.cells.map(c=>c.status ? (ATTENDANCE_CODE[c.status]||c.status) : ""), r.present, r.friday, r.sickLeave, r.annualLeave, r.layOff, r.halfDay, r.absent]))}>
+          ["Name", ...days.map(d=>String(d)), "Present","Friday","Sick Leave","Annual Leave","Lay Off","Half Day","Absent","Holiday"],
+          rows.map(r=>[r.e.name, ...r.cells.map(c=>c.status ? (ATTENDANCE_CODE[c.status]||c.status) : ""), r.present, r.friday, r.sickLeave, r.annualLeave, r.layOff, r.halfDay, r.absent, r.holiday]))}>
           <Download size={13}/> Export CSV
         </button>
       </div>
@@ -10886,7 +10889,8 @@ function AttendanceGridPage({ state, dispatch }) {
               {days.map(d => <th key={d} style={{ textAlign:"center", padding:"4px 2px", borderRight:"1px solid var(--hair)" }}>{d}</th>)}
               <th style={{ borderRight:"1px solid var(--hair)" }}>P</th><th style={{ borderRight:"1px solid var(--hair)" }}>F</th>
               <th style={{ borderRight:"1px solid var(--hair)" }}>SL</th><th style={{ borderRight:"1px solid var(--hair)" }}>AL</th>
-              <th style={{ borderRight:"1px solid var(--hair)" }}>LF</th><th style={{ borderRight:"1px solid var(--hair)" }}>HF</th><th>A</th>
+              <th style={{ borderRight:"1px solid var(--hair)" }}>LF</th><th style={{ borderRight:"1px solid var(--hair)" }}>HF</th>
+              <th style={{ borderRight:"1px solid var(--hair)" }}>A</th><th>HD</th>
             </tr>
           </thead>
           <tbody>
@@ -10918,7 +10922,8 @@ function AttendanceGridPage({ state, dispatch }) {
                 <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.annualLeave}</td>
                 <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.layOff}</td>
                 <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.halfDay}</td>
-                <td className="mono">{r.absent}</td>
+                <td className="mono" style={{ borderRight:"1px solid var(--hair)" }}>{r.absent}</td>
+                <td className="mono">{r.holiday}</td>
               </tr>
             ))}
           </tbody>
@@ -11331,6 +11336,7 @@ function EmployeeDetailPage({ e, state, dispatch, isAdmin, isAdminLikeRole, user
             { label:"Lay off", value: attCount("Lay Off") },
             { label:"Half day", value: attCount("Half Day") },
             { label:"Absent", value: attCount("Absent") },
+            { label:"Holiday", value: attCount("Holiday") },
           ]} />
           <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
             {attInPeriod.map(a => (
